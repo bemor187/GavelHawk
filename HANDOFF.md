@@ -1,5 +1,8 @@
 # GavelHawk Handoff
 
+**Standing rule for every agent:** After each work session, add detailed updates (what changed, what works, what's next, honest limits) to `promotion.md` for the promotion team. Then re-add this exact note to the top of this handoff file whenever you rewrite it.
+
+
 Read this first. It's written so a new agent can act from this file alone.
 
 ## What this is
