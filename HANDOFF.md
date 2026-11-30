@@ -2,116 +2,182 @@
 
 **Standing rule for every agent:** After each work session, add detailed updates (what changed, what works, what's next, honest limits) to `promotion.md` for the promotion team. Then re-add this exact note to the top of this handoff file whenever you rewrite it.
 
+**You need nothing but this file to start.** Read it top to bottom, then follow "How to work" below.
+`ROADMAP.md` holds the full plan, the loops and every milestone's checks; this file says where we are now.
 
-Read this first. It's written so a new agent can act from this file alone.
+Last updated: 2026-11-30 by Claude (web session). Current version: **v0.1.3**. Current milestone: **M1: Stabilize GovDeals**.
+
+---
 
 ## What this is
 
-GavelHawk is a Chrome MV3 extension that cuts time spent on GovDeals (govdeals.com):
-watchlist dashboard, saved-search alerts, true cost (bid + premium + tax + travel),
-outbid / ending-soon alerts, distance and pickup-only filters, private notes, and timed bids.
-Plain JS, no build step, no dependencies. Load unpacked from the repo root.
+GavelHawk is a Chrome MV3 extension (plain JS, no build step, no dependencies). Today it works on
+GovDeals only: watchlist dashboard, saved-search alerts, true cost, outbid / ending-soon alerts,
+distance and pickup-only filters, private notes, and timed bids ("N seconds before close").
 
-Owner's defaults: home ZIP 34951, max travel 80 mi. These must stay user-editable
-(Dashboard → Settings) because the extension will be distributed.
+**Where it's going (owner, 2026-11-30):** one place for all of your auction needs. Multiple auction
+sites, one detailed dashboard that tracks every auction watched, bid on, won and lost, all searchable
+and indexed with keywords, with filters to hide or show each one. Plan: `ROADMAP.md` M2–M7.
 
-## Completed
+Repo: https://github.com/bemor187/GavelHawk · Owner: Brian (bemor187)
 
-**v0.1.0 (commit f608266)**: all six features written, loads cleanly, mock-page parser tests. README, MIT license.
+## How to work (the session loop)
 
-**v0.1.1: parser verified on live govdeals.com (2026-11-20, logged out)**
-- `SEL` in `src/content/selectors.js` now has real selectors for listing pages (`h1.product-title`,
-  `#currentBid`, `.product-details app-ux-timer`, `#lnkAssetDetailLocation`, `#seller_information` map link
-  for the ZIP, `#lblBuyerPremium`) and search results (`.card-search`, excluding `.swiper` carousels;
-  `[name=pAssetCurrentBid]`, `[name=pAssetLocation]`, `a.link-click`).
-- `parseListing()` on https://www.govdeals.com/en/asset/433/3298 returns every field, including
-  `zip` 55987, `premiumPct` 12.5 and `pickupOnly` true ("SHIPPING IS NOT AVAILABLE").
-- End times: `parseWhen()` reads the "(Nov 21, 2026 12:22 PM EST)" part and maps EST/EDT/etc. to an
-  offset, so they're correct in any zone.
-- `parseResults()`: 24/24 cards with title, price, endsAt and location on `/en/search?kWord=truck`,
-  `/en/closing-today` and `/en/new-listings`. Hidden recommendation widgets and carousels are skipped.
-- Result cards show only "City, State, USA" with no ZIP, so `milesBetween()` in `cost.js` now takes
-  a ZIP *or* "City, State" (zippopotam `/us/<st>/<city>`). Callers pass `zip || location`.
-- The listing panel uses the listing's own buyer's premium when shown, falling back to Settings.
-- End-to-end check with the real extension in headless Chrome: the panel renders on the listing, and the
-  results page shows 24 badges, the filter bar and the "N hidden" count.
+1. `git pull --rebase origin main`
+2. Pick the first task in **Task queue** below that is unclaimed (or claimed more than 24 h ago) and not blocked.
+3. Fill in its `Claimed:` line with your agent name and date, commit, push. Then start.
+4. Do the work. One task per commit. Follow **Rules**.
+5. Run that task's checks (in `ROADMAP.md`) and the standing checks (also in `ROADMAP.md`).
+6. Update this file: move the task to **Done** with a one-line result, update **Blockers**,
+   make sure the next task has a clear starting point. Tick it in `ROADMAP.md`. Add a dated entry to `promotion.md`.
+7. `git pull --rebase origin main`, then push. Never force-push `main`.
 
-**v0.1.2: bid controls verified signed in (2026-11-20, web session in the owner's Chrome)**
-- `SEL.bidInput` `#bid-box-input-bid-amount`, `SEL.bidButton` `#btnPostBid` (an `<a>`, so the old
-  button-only fallback missed it), `SEL.confirmButton` `#btnAcceptbid` (hidden in `#onlineAuctionBidBox`
-  until Bid Now), `SEL.autoBid` `#isAutoBid` (checked by default).
-- `findConfirm()` returns the confirm button only once visible. `placeBid()` reports failure if Accept Bid
-  never appears, and the "Bid placed" notification says when Autobid was on.
-- Results: "Free" cards have plain `p.card-amount` with no `name` attr, so `resultPrice`/`resultLocation`
-  now list class fallbacks; Free = $0. The ZIP is read only from the location line, never the whole card
-  (lot numbers look like ZIPs). Live `/en/closing-today`: 24/24 cards with price and location, 0 fake ZIPs.
-- `cost.js`: city lookups retry with St./Ft./Mt. spelled out (zippopotam needs "port saint lucie").
-- Click sequence (type amount → Bid Now → Accept Bid) passes on a mock of the live markup. No real bid placed.
+If you get stuck, don't leave silent half-work: write a blocker here with exact reproduce steps, commit, push.
 
-**v0.1.3: bid N seconds before close (2026-11-20)**
-- Popup loads the listing's exact close time and offers a lead dropdown (10 to 2 s before close, or
-  "At a set time…"). Last choice is remembered (`lastLead`).
-- Exact time: the page text only shows minutes. `src/content/pagehook.js` runs in the page's MAIN world
-  and forwards two responses the GovDeals app already fetches: `maestro.lqdt1.com/bids/bidbox/...`
-  (`assetAuctionEndDateUTC`, to the second) and `buyers/servertimestamp` (server clock, ms). It makes
-  no requests itself; that API needs GovDeals' own keys, which we don't copy. `GHParse.readApi` parses them.
-- `content.js` `closeServer()` uses the API end, or the page's minute + API seconds once an auto-extension
-  moves the page. `closeLocal()` corrects for PC clock skew. The API end is tied to the listing key (SPA).
-- Flow: bid record `{leadSec, endsAt}` → alarm 75 s early → `armSnipe` opens the tab → content script
-  opens a `snipe` port and reports the close time every 2 s → background times `stage` (fire − 6 s: type
-  amount, Bid Now) and `fire` (Accept Bid; falls back to the full sequence if the Accept step closed).
-  Timing is in the service worker because hidden tabs throttle timers. Armed bids stay listed and can be cancelled.
-- Live dry runs (`dryRun: true`, no clicks; not in the UI): fired 2.993 s before close for a 3 s lead and
-  1.999 s for a 2 s lead, on a lot that auto-extended twice while armed (21:25 → 21:28 → 21:31).
-- Fixed: notifications never showed. `iconUrl` was relative and resolved from `src/`; now `chrome.runtime.getURL`.
-- Last outcome is stored in `lastBidResult`.
+## Rules
 
-How it was tested (reusable): branded Chrome 137+ ignores `--load-extension`. Launch Chrome with
-`--headless=new --remote-debugging-pipe --enable-unsafe-extension-debugging`, then send the CDP command
-`Extensions.loadUnpacked {path}`, open the page and `Runtime.evaluate`. Harness scripts were in the
-session scratchpad, not committed.
+- **Never place a real bid the owner hasn't approved** (item and amount). Dry runs are fine.
+- Owner gates (ask first): real bids, adding a site that needs his login, anything that publishes
+  (Web Store, public posts, promo), removing or renaming a feature he asked for.
+- All page-layout knowledge lives in `src/content/selectors.js` (moves to `src/sites/<site>/` in M2).
+- Home ZIP, radius, tax and premium are defaults in `src/shared/cost.js` and must stay user-editable
+  in Dashboard → Settings, because the extension will be distributed. Owner's defaults: ZIP 34951, 80 mi.
+- GovDeals has built-in proxy bidding, and its terms may restrict automated bidding. The README says so; keep that warning.
+- `pagehook.js` only reads responses the site already fetches. Don't copy site API keys or make our own API calls.
+- No personal data in commits, fixtures or public docs (`promotion.md` "Never claim" list applies).
+- Commits end with the Co-Authored-By / session lines the owner's tooling adds.
 
-## Current blockers
+---
 
-1. **No real bid placed yet.** Selectors are verified; needs the owner's OK and a cheap item.
-2. **Autobid decision.** `#isAutoBid` is checked by default, so a scheduled bid becomes a proxy max bid.
-   Ask the owner whether GavelHawk should leave it or uncheck it for exact-amount bids.
-3. **Background checks untested** (outbid and saved-search alerts). The parsers they use now work.
-4. Only grid view is verified. If GovDeals has a list view toggle, check that `.card-search` still matches.
+## Task queue (M1, in order)
 
-## Next steps
+### M1.1 Fix the "seconds before close" lead timer  ← START HERE
+Claimed: —
+Owner says it doesn't work (2026-11-30). Exact symptom not recorded yet.
+1. Reproduce first. Load the extension, open a GovDeals listing closing within ~10 min, open the popup,
+   pick "5 s before close", and schedule a **dry run**. Dry run isn't in the UI; from the dashboard tab's
+   DevTools console run:
+   `chrome.runtime.sendMessage({type:"scheduleBid", url:"<listing url>", amount:1, title:"test", endsAt:<ms>, leadSec:5, dryRun:true})`
+   (get `endsAt` from the popup's "Closes" line, or `chrome.tabs.sendMessage(<tabId>, {type:"getEnd"})`).
+   Watch the service worker console (`chrome://extensions` → GavelHawk → "service worker") for the whole run.
+2. Then do the same from the popup UI, which is what the owner uses. Note where it breaks.
+3. If you can't reproduce it, ask the owner what he saw (no notification? wrong time? never armed?) and record it here.
 
-1. Load the extension: `chrome://extensions` → Developer mode → **Load unpacked** → repo root.
-   After any code change, click the reload icon on the extension card and refresh the GovDeals tab.
-2. Real bid test, only with the owner's explicit OK on item and amount: open the popup on a cheap
-   listing closing soon, pick "5 s before close", and watch the tab do Bid Now (about 6 s early) → Accept Bid.
-   Check the notification reports the seconds before close. Unknowns: whether the Accept step stays open
-   for those 6 s, and whether Accept takes a server round trip. If GovDeals shows any extra step, add its
-   selector to `SEL`.
-3. Background checks: watch an item with a "My bid" below the current price, then click
-   **Check now** in the dashboard. Expect an "Outbid" notification. Save a search and confirm
-   a second check notifies only on new listings.
-4. Optional: the listing's map link carries lat/lon (`maps.google.com/maps?q=44.05,-91.63`), which could
-   replace the ZIP lookup on listing pages.
-5. Commit per fix, push to `main`, bump `version` in `manifest.json` when a round of fixes is done.
+Suspects, from reading the code (unconfirmed):
+- Popup can't load the close time (`getEnd` returns `endsAt: null`), so the lead options can't be used.
+  When the listing isn't open, `getEnd` goes through `readPage` in a hidden worker tab; check that path.
+- The "Too close to the end" guard in `popup.js` refuses anything less than 15 s plus the lead from now.
+- Service worker idles out: `stage`/`fire` are `setTimeout`s in `background.js`. The content script's
+  2 s port reports should keep the worker alive; verify in the SW console that the timers survive.
+- Stage happens 6 s early (`STAGE_MS`): if GovDeals' Accept Bid step closes or times out before fire,
+  the fallback re-runs the full sequence, which may be too slow at 2 s.
+- The armed tab is reloaded or navigated (SPA) and the `snipe` port disconnects, so it reports "tab closed".
+Done when: dry runs at 5 s and 2 s fire within ±0.5 s from the popup UI on a live lot.
 
-## Key files and functions
+### M1.2 Remove the travel cost estimator
+Claimed: —
+Owner decision 2026-11-30: not feasible, remove it. True cost becomes **bid + buyer's premium + sales tax**.
+- `src/shared/cost.js`: drop `costPerMile`, `roundTrip` from `DEFAULT_SETTINGS` and the `travel` part of `trueCost`.
+- `src/content/content.js`: remove the "Travel" row from the listing panel; badges show true cost and miles.
+- `src/dashboard/dashboard.html/.js`: remove the cost-per-mile and round-trip settings.
+- `README.md`, `CLAUDE.md`, `promotion.md`: remove travel from descriptions.
+- Old saved settings with those keys must still load (just ignore them).
+- **Decision note:** keep distance display and the "hide over N miles" filter. The owner asked for
+  ZIP/radius as changeable settings on 2026-11-20 and only ruled out the travel *cost*. If the owner says
+  distance should go too, that becomes a new task.
+Done when: `grep -rn "travel\|costPerMile\|roundTrip" src` finds nothing, and the load test is clean.
+
+### M1.3 Verify background checks
+Claimed: —
+Watch an item with a "My bid" below its current price, click **Check now** in the dashboard, expect an
+"Outbid" notification. Save a search and confirm a second check alerts only on new listings.
+
+### M1.4 Commit a test harness
+Claimed: —
+Earlier harnesses lived in session scratchpads and are gone. Add `tests/run.js` (Node, no npm install:
+load `selectors.js` against saved HTML fixtures with a tiny DOM, or use Playwright if present) and
+`tests/load.py` (load the extension in headless Chrome, open dashboard and popup, fail on any console error).
+Save fixtures of a listing page and a results page to `tests/fixtures/govdeals/`, with personal info stripped.
+Loading recipe that works: branded Chrome 137+ ignores `--load-extension`. Launch with
+`--headless=new --remote-debugging-pipe --enable-unsafe-extension-debugging` and send the CDP command
+`Extensions.loadUnpacked {path}`. Or use Playwright's bundled Chromium with `--load-extension`.
+
+### M1.5 Autobid decision (owner)
+Claimed: —
+GovDeals' `#isAutoBid` box is checked by default, so a scheduled bid becomes a proxy **maximum**.
+Ask the owner: leave it, or untick it so GavelHawk bids the exact amount? Implement his answer and show the mode in the popup.
+
+### M1.6 First real bid (owner)
+Claimed: —
+Owner picks a cheap item and amount. Schedule "5 s before close" from the popup; watch Bid Now → Accept Bid;
+check the notification. Needs M1.1 done first.
+
+**After M1:** tag v0.2.0, then start M2 (multi-site core) from `ROADMAP.md`.
+
+---
+
+## Blockers
+
+1. **Lead timer broken (M1.1)**: symptom not yet reproduced or recorded.
+2. **No real bid placed yet**: needs owner approval (M1.6).
+3. **Autobid decision pending** (M1.5).
+4. Background alerts untested on live data (M1.3).
+5. Only GovDeals grid view is verified. If there's a list view, check `.card-search` still matches.
+
+---
+
+## Done
+
+| Version | Date | What |
+|---|---|---|
+| v0.1.0 | 2026-11-20 | All six features written; loads cleanly; mock-page parser tests; README, MIT license |
+| v0.1.1 | 2026-11-20 | Parser verified on live GovDeals (logged out); real selectors; ET close times; city-based distance |
+| v0.1.2 | 2026-11-20 | Bid controls verified signed in; "Free" card prices; no lot-number ZIPs; safer confirm |
+| v0.1.3 | 2026-11-20 | Bid N seconds before close, exact close time from the site's own API responses; notifications fixed. Live dry runs fired 2.993 s (3 s lead) and 1.999 s (2 s lead) before close, but the owner reports it doesn't work for him (M1.1) |
+| docs | 2026-11-29 | `promotion.md`, support/funding section in README |
+| M0 | 2026-11-30 | `ROADMAP.md` (milestones, checks, loops) and this self-contained handoff |
+
+---
+
+## Reference
+
+### Files
 
 | File | What lives there |
 |---|---|
-| `src/content/selectors.js` | **Only file that knows GovDeals' layout.** `SEL` selectors, `LABELS` regexes, `parseWhen`, `parseListing`, `parseResults`, `climbToCard`, `findBidControls`, `findConfirm` |
-| `src/content/pagehook.js` | MAIN-world hook: forwards GovDeals' bid-box and server-clock responses via `postMessage` |
-| `src/content/content.js` | Listing panel (`renderPanel`), results badges/filters (`decorateResults`, `ensureToolbar`), `stageBid`/`placeBid`, `closeServer`/`getEnd`, `armSnipe`, SPA routing via MutationObserver |
-| `src/background.js` | `readPage` (opens inactive tab, asks content script, closes), `refreshWatchlist`, `checkSearches`, `fireBid`, `armSnipe` + `snipe` port timing, message handlers, `poll` alarm |
-| `src/popup/popup.js` | Schedule bids: loads close time (`getEnd`), lead dropdown |
-| `src/shared/cost.js` | `DEFAULT_SETTINGS`, `trueCost`, `milesBetween` (ZIP or "City, State" via zippopotam.us + cache, ×1.2 road factor), `listingKey` |
-| `src/dashboard/dashboard.js` | Watchlist, searches, bids, notes, settings, export/import |
+| `manifest.json` | MV3 manifest. Content scripts: `pagehook.js` (MAIN world, document_start), then `cost.js` + `selectors.js` + `content.js` |
+| `src/content/selectors.js` | **Only file that knows GovDeals' layout.** `SEL`, `LABELS`, `parseWhen`, `parseListing`, `parseResults`, `findBidControls`, `findConfirm`, `readApi` |
+| `src/content/pagehook.js` | Forwards GovDeals' own bid-box and server-clock responses via `postMessage` (makes no requests) |
+| `src/content/content.js` | Listing panel (`renderPanel`), results badges/filters (`decorateResults`, `ensureToolbar`), `stageBid`/`placeBid`, `closeServer`/`closeLocal`/`getEnd`, `armSnipe`, SPA routing |
+| `src/background.js` | `readPage` (hidden tab read), `refreshWatchlist`, `checkSearches`, `fireBid`, `armSnipe` + `snipe` port timing (`ARM_MS` 75 s, `STAGE_MS` 6 s), messages, `poll` alarm, notifications |
+| `src/popup/popup.js` | Schedule bids: loads close time (`getEnd`), lead dropdown (10–2 s or set time), `lastLead` |
+| `src/shared/cost.js` | `DEFAULT_SETTINGS`, `trueCost`, `milesBetween` (ZIP or "City, State" via zippopotam.us, cached, ×1.2 road factor), `listingKey` |
+| `src/dashboard/*` | Watchlist, saved searches, scheduled bids, notes, settings, export/import |
+| `ROADMAP.md` | Milestones M0–M7, loops, standing checks, decisions log |
+| `promotion.md` | Status for the promotion team, including "Never claim" list. Update every session |
 
-Storage (`chrome.storage.local`): `settings`, `watchlist{key}`, `searches{id}`, `notes{key}`,
-`bids{bid-*}` (snipes add `leadSec`, `endsAt`, `armed`), `lastBidResult`, `lastLead`, `zipCache` (keyed by ZIP or `st/city` path). `listingKey` = `<account>-<asset>` from `/asset/<account>/<asset>`.
-Worker tab ids live in `chrome.storage.session.workerTabs`; content.js skips its UI in those tabs.
+### Verified GovDeals selectors (live, 2026-11-20)
 
-## Notes
+Listing: `h1.product-title`, `#currentBid` ("$36.00 USD"), `.product-details app-ux-timer`
+("21h50m(Nov 21, 2026 12:22 PM EST)"), `#lnkAssetDetailLocation` (no ZIP), `#seller_information a[href*='maps.google']`
+(street address with ZIP; link also carries lat/lon), `#lblBuyerPremium` (`data-value="12.5"`).
+Bid box (signed in only): `#bid-box-input-bid-amount`, `#btnPostBid` (an `<a>`), `#btnAcceptbid`
+(hidden in `#onlineAuctionBidBox` until Bid Now), `#isAutoBid` (checked by default).
+Results: `.card-search` (skip `.swiper` carousels), `a.link-click` (title attr = full title),
+`[name=pAssetCurrentBid], p.card-amount` ("USD 275.00"; "Free" = $0), `[name=pAssetLocation], p.card-grey`
+("City, State, USA", no ZIP; never read ZIPs from the whole card, lot numbers look like ZIPs), `app-ux-timer`.
+Site API seen in traffic (read only): `maestro.lqdt1.com/bids/bidbox/GD/<account>/<asset>/...`
+(`assetAuctionEndDateUTC` to the second, `autoExtensionCount`), `maestro.lqdt1.com/buyers/servertimestamp`.
+Auctions auto-extend near close; the timer code follows extensions.
 
-- GovDeals has built-in proxy bidding, and its terms may restrict automated bidding. The README says so; keep that warning.
-- Commits end with the Co-Authored-By / session lines the owner's tooling adds.
+### Storage (`chrome.storage.local`)
+
+`settings`, `watchlist{key}`, `searches{id}`, `notes{key}`, `bids{bid-*}` (snipes add `leadSec`, `endsAt`,
+`armed`, optional `dryRun`), `lastBidResult`, `lastLead`, `zipCache` (keyed by ZIP or `st/city`).
+`listingKey` = `<account>-<asset>` from `/asset/<account>/<asset>`. Worker tab ids: `chrome.storage.session.workerTabs`
+(content.js skips its UI there). M2 moves records into IndexedDB with a one-time migration.
+
+### Loading and testing by hand
+
+`chrome://extensions` → Developer mode → **Load unpacked** → repo root. After any change: reload the
+extension card, then refresh GovDeals tabs. Service worker logs: the "service worker" link on the card.

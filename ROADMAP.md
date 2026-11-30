@@ -1,0 +1,190 @@
+# GavelHawk Roadmap
+
+**Goal:** one place for all of your auction needs. GavelHawk tracks every auction you watch, bid on,
+win or lose, across several auction sites, in one searchable dashboard.
+
+Today it's a GovDeals-only Chrome extension (v0.1.3). This file is the plan to get from there to there.
+`HANDOFF.md` says where work stands right now and what to do next. Agents work from `HANDOFF.md`;
+this file is the map it points into.
+
+---
+
+## How work moves: the loops
+
+### 1. Session loop (every agent, every time)
+
+```
+pull ──► read HANDOFF.md ──► claim the top open task ──► do it ──► run its checks
+  ▲                                                                     │
+  │                                                     pass? ──no──► fix, or record a blocker
+  │                                                       │yes
+  └── push ◄── update HANDOFF.md, ROADMAP.md, promotion.md ◄┘
+```
+
+1. `git pull --rebase origin main`.
+2. Read `HANDOFF.md` top to bottom. Nothing else is required to start.
+3. **Claim** the first unchecked task in the "Task queue" whose blockers are clear: write your agent
+   name and the date in its `Claimed:` field, commit and push right away. If a task is already claimed
+   in the last 24 h, take the next one. (Two agents once did the same work in parallel. Claiming stops that.)
+4. Do the task. Keep each commit to one task.
+5. Run the task's **checks** (listed with each task below) plus the **standing checks** (section below).
+6. If a check fails and you can't fix it this session, leave the task open, add a blocker to
+   `HANDOFF.md` saying exactly what fails and how to reproduce it.
+7. Update docs: tick the task here, move it to "Done" in `HANDOFF.md` with a one-line result,
+   write the next task's starting point, and add a dated entry to `promotion.md` (standing rule).
+8. `git pull --rebase` again, then push. Never force-push `main`.
+
+### 2. Bug loop
+
+Reproduce → write down exact steps and what you saw → add a fixture or test that fails →
+fix → test passes → re-check live → record cause and fix in `HANDOFF.md`.
+If you can't reproduce it, record what you tried and ask the owner for the exact symptom.
+
+### 3. Site adapter loop (used for every new auction site, M5 onward)
+
+| Step | Output | Check |
+|---|---|---|
+| 1. Recon | Notes on the site's listing page, results page, bid box, "my bids/won" pages, login, terms on automation | Notes saved in `docs/sites/<site>.md` |
+| 2. Fixtures | Saved HTML of listing, results, and account pages under `tests/fixtures/<site>/` (strip personal info) | Files load in the test runner |
+| 3. Adapter | `src/sites/<site>/adapter.js` implementing the adapter contract | Unit tests on fixtures pass |
+| 4. Live read | Listing, results and status parsing on the real site | Every required field non-null on 3 listings and 1 results page |
+| 5. Bid flow, dry run | `findBidControls` / confirm found; dry run fires on time | Dry run notification within ±0.5 s |
+| 6. Live bid | One real low bid | **Owner approves item and amount first** |
+| 7. Docs | Site added to README support table and `promotion.md` | Owner sees it in the dashboard |
+
+A site can ship in "track only" mode after step 4. Bidding stays off for it until step 6 passes.
+
+### 4. Milestone gate
+
+A milestone is done when all its tasks are ticked, all its exit checks pass, and the owner has
+looked at it. Then: bump `manifest.json` version, tag `vX.Y.0`, note it in `promotion.md`.
+
+### Owner gates (never skip, never assume)
+
+- Placing any real bid.
+- Adding a site that needs his login.
+- Anything that publishes: Chrome Web Store, public posts, promo.
+- Removing or renaming a feature he asked for.
+
+---
+
+## Standing checks (run before every push)
+
+1. **Syntax:** `node --check` on every `.js` file (`--input-type=module` for `src/background.js`).
+2. **Unit tests:** `node tests/run.js` passes (exists from M1.4; until then, skip).
+3. **Load test:** extension loads in Chrome with no service-worker or console errors
+   (see "Test harness" in `HANDOFF.md`).
+4. **No layout knowledge outside adapters:** selectors live only in `src/content/selectors.js`
+   (until M2) or `src/sites/<site>/` (after M2).
+5. **Settings stay editable:** no personal value (ZIP, radius, tax) hard-coded outside defaults.
+6. **No secrets or personal data** in commits or fixtures.
+
+---
+
+## Milestones
+
+### M0: Handoff system (done 2026-11-30)
+- [x] M0.1 `ROADMAP.md` with milestones, checks, loops.
+- [x] M0.2 `HANDOFF.md` rewritten so a new agent needs nothing else.
+
+### M1: Stabilize GovDeals
+Make what exists work before adding more.
+
+- [ ] **M1.1 Fix the "seconds before close" lead timer.** Owner reports it doesn't work.
+  Check: a dry run at 5 s and 2 s lead fires within ±0.5 s on a live lot, from the popup UI
+  (not only the console), and a real-lot test passes once the owner approves.
+- [ ] **M1.2 Remove the travel cost estimator.** Owner decision: not feasible.
+  Remove cost-per-mile, round-trip and the travel line from true cost, the panel, the dashboard,
+  settings and docs. True cost becomes bid + buyer's premium + sales tax.
+  Keep distance display and the "hide over N miles" filter (see `HANDOFF.md` decision note).
+  Check: no `travel`/`costPerMile`/`roundTrip` left (`grep -rn`); old saved settings load without errors.
+- [ ] **M1.3 Verify background checks.** Outbid alert and saved-search "new listing" alert on live data.
+  Check: both notifications seen; a second check doesn't re-alert on the same items.
+- [ ] **M1.4 Commit a test harness.** `tests/run.js` (Node, no install) runs parser tests on saved
+  fixtures in `tests/fixtures/govdeals/`; `tests/load.py` loads the extension in headless Chrome.
+  Check: both run clean from a fresh clone.
+- [ ] **M1.5 Autobid decision.** Ask the owner: leave GovDeals' Autobid box as is (bid = max), or
+  untick it (exact bid). Implement his answer and show the mode in the popup.
+- [ ] **M1.6 First real bid.** Owner picks item and amount. Check: bid lands, notification correct.
+
+**Exit:** all M1 tasks done, v0.2.0 tagged.
+
+### M2: Multi-site core
+Turn the GovDeals extension into a platform with GovDeals as its first site. No user-visible change.
+
+- [ ] **M2.1 Adapter contract.** Define `src/sites/adapter-contract.md`. Each site adapter exports:
+  `id`, `name`, `matches(url)`, `parseListing()`, `parseResults()`, `findBidControls()`, `findConfirm()`,
+  `readAccountPages()` (my bids / won / lost), `listingKey(url)`, optional `readApi()`, `capabilities`
+  (`{track, alerts, bid, snipe}`).
+- [ ] **M2.2 Port GovDeals** into `src/sites/govdeals/` behind the contract. Core code calls adapters only.
+  Check: all M1 checks still pass; GovDeals behaves exactly as before.
+- [ ] **M2.3 Unified auction record + IndexedDB store** (`src/core/store.js`). Record fields:
+  `id` (`<site>:<key>`), `site`, `url`, `title`, `category`, `location`, `price`, `currency`, `endsAt`,
+  `status`, `myMaxBid`, `myBids[]`, `finalPrice`, `notes`, `tags[]`, `keywords[]`, `hidden`,
+  `firstSeen`, `lastChecked`, `history[]` (status changes with timestamps).
+  Use IndexedDB (chrome.storage.local caps at 10 MB).
+- [ ] **M2.4 Migration** from the old `watchlist`/`notes`/`bids` keys into the store, run once on update.
+  Check: a v0.2 export imported into v0.3 shows every item and note.
+- [ ] **M2.5 Manifest per-site matches.** Content scripts and host permissions generated from the adapter list.
+
+**Exit:** GovDeals runs entirely through the adapter; store holds all records; v0.3.0.
+
+### M3: Auction lifecycle tracking
+Every auction you touch gets a status, kept up to date automatically.
+
+- [ ] **M3.1 Statuses:** `watching` → `bidding` → `winning` / `outbid` → `won` / `lost` / `ended` (watched, never bid).
+  Status changes append to `history[]`.
+- [ ] **M3.2 Capture bids** GavelHawk places and bids the user places by hand on a listing page.
+- [ ] **M3.3 Read the site's account pages** (GovDeals "My Bids", won/lost items) to set `won`/`lost`
+  and `finalPrice`, including auctions not added through GavelHawk.
+- [ ] **M3.4 Background refresh** of open auctions; final check after close to settle won/lost.
+- [ ] **M3.5 Notifications** for outbid, won, lost (each one toggleable in Settings).
+Check: on a real closed auction the owner bid on, the status and final price match the site.
+
+**Exit:** a won and a lost auction both recorded correctly from live data; v0.4.0.
+
+### M4: Dashboard v2
+One detailed dashboard over every record.
+
+- [ ] **M4.1 Main table:** all auctions across sites. Columns: site, title, status, price, my max bid,
+  final price, ends/ended, location, tags. Sortable. Click opens the listing.
+- [ ] **M4.2 Search and keyword index:** full-text search over title, notes, tags, location, category.
+  Keywords are pulled from the title and category when the record is saved, plus user tags.
+  Search results in < 200 ms at 5,000 records.
+- [ ] **M4.3 Filters:** site, status (watching / bidding / won / lost / ended), price range, date range,
+  category, tag, distance. Each filter can show or hide.
+- [ ] **M4.4 Hide/show per item** and "show hidden" toggle.
+- [ ] **M4.5 Saved views** (e.g. "Won this month", "Trucks I'm bidding on").
+- [ ] **M4.6 Stats strip:** counts by status, total won spend, win rate.
+- [ ] **M4.7 Export/import** CSV and JSON of all records.
+Check: test with 5,000 generated records; every filter combination returns correct results.
+
+**Exit:** owner uses it as his main view; v0.5.0.
+
+### M5: Second site, AllSurplus
+Same company as GovDeals (Liquidity Services), so likely the closest layout. Proves the adapter design.
+Run the site adapter loop. **Exit:** AllSurplus tracked and alerts working; bidding after owner approval; v0.6.0.
+
+### M6: More sites
+One site per adapter loop. Proposed order (owner to confirm or change):
+1. Public Surplus  2. GSA Auctions  3. Municibid  4. HiBid  5. Proxibid  6. eBay (watch/track only)
+Each site gets a row in the README support table showing which capabilities work.
+
+### M7: Release readiness (owner decides if and when)
+- [ ] Rename descriptions from "GovDeals" to "auctions" (manifest, README, popup).
+- [ ] Onboarding page: pick sites, set ZIP/radius/tax.
+- [ ] Privacy policy (everything stays on the user's computer).
+- [ ] Chrome Web Store package and listing. **Owner gate.**
+
+---
+
+## Decisions log
+
+| Date | Decision | By |
+|---|---|---|
+| 2026-11-20 | Defaults ZIP 34951 / 80 mi, but every setting user-editable for distribution | Owner |
+| 2026-11-30 | Remove travel cost estimator (not feasible) | Owner |
+| 2026-11-30 | Expand to multiple auction sites with one dashboard tracking watched/bid/won/lost | Owner |
+| 2026-11-30 | Work handed between agents through `HANDOFF.md` on GitHub | Owner |
+| pending | Autobid on or off for scheduled bids (M1.5) | Owner |
+| pending | Site order for M6 | Owner |

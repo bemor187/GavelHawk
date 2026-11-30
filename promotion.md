@@ -1,6 +1,6 @@
 # promotion.md — GavelHawk
 
-Last reviewed: 2026-11-29 (America/New_York).
+Last reviewed: 2026-11-30 (America/New_York).
 
 ## What it is
 
@@ -22,20 +22,35 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 - v0.1.1: live parser verification (logged out).
 - v0.1.2–0.1.3: signed-in bid-control work and timed-bid close-time handling, still without a real placed bid.
 
+## Update 2026-11-30: roadmap and direction
+
+- **New direction (planned, not built):** GavelHawk is meant to become one place for all of your auction
+  needs: several auction sites, one dashboard tracking every auction watched, bid on, won and lost, with
+  keyword search and show/hide filters. Plan is in `ROADMAP.md` (M2–M6). Today it still supports GovDeals only.
+- **Travel cost estimator is being removed** (owner decision: not feasible). True cost will be bid +
+  buyer's premium + sales tax. Distance display and the distance filter stay for now.
+- **"Seconds before close" bidding has a reported bug.** Lab dry runs hit the target second, but the owner
+  says it doesn't work for him. Fixing it is the first task (M1.1). Don't promote this feature until fixed.
+- Work now passes between agents through `HANDOFF.md` on GitHub, with milestones and checks in `ROADMAP.md`.
+
 ## Next up
 
-A real low-stakes bid test only with Brian's OK, then proving background alerts. Web Store is not promised.
+M1: fix the seconds-before-close timer, remove travel cost, prove background alerts, commit tests, then a real
+low-stakes bid only with Brian's OK. Then M2: multi-site core. Web Store is not promised.
 
 ## Brag points
 
 - Watchlist, true cost, and timed bids in a load-unpacked Chrome extension, aimed at cutting time on GovDeals.
-- True cost includes premium, tax, and travel, not just the bid.
+- True cost includes buyer's premium and sales tax, not just the bid.
 
 ## Never claim
 
 - That a real bid has been placed.
 - That background outbid or saved-search alerts are proven.
 - That it is on the Chrome Web Store.
+- That it supports any auction site besides GovDeals (multi-site is planned, not built).
+- That "seconds before close" bidding works reliably (reported bug, M1.1).
+- Travel cost estimates (being removed).
 - That automated bidding is definitely allowed. Tell people to check GovDeals' terms.
 - Do not include Brian's home ZIP, or any other personal defaults, in a public post.
 

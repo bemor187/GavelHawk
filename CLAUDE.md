@@ -1,10 +1,13 @@
 # GavelHawk
 
-Chrome MV3 extension for GovDeals. Plain JS, no build step; load unpacked from the repo root.
+Chrome MV3 extension, plain JS, no build step; load unpacked from the repo root.
+Today: GovDeals. Goal: one dashboard for every auction you watch, bid on, win or lose, across many sites.
 
-Start every session by reading `HANDOFF.md`: it has the current state, blockers and numbered next steps.
-When you finish a round of work, update `HANDOFF.md` (move done items to Completed, drop resolved blockers) and push.
+**Start every session by reading `HANDOFF.md`.** It is self-contained: current state, task queue,
+blockers, rules and the session loop. `ROADMAP.md` has milestones, checks and loops.
 
-- All GovDeals page-layout knowledge belongs in `src/content/selectors.js`. Don't scatter selectors elsewhere.
-- Home ZIP / travel radius / costs are defaults in `src/shared/cost.js` and must stay user-editable in Settings.
+- Follow the session loop in `HANDOFF.md`: pull, claim a task, work, run checks, update `HANDOFF.md`,
+  `ROADMAP.md` and `promotion.md`, pull --rebase, push.
+- Site page-layout knowledge belongs in `src/content/selectors.js` (in `src/sites/<site>/` after M2). Don't scatter selectors.
+- ZIP / radius / tax / premium are defaults in `src/shared/cost.js` and must stay user-editable in Settings.
 - Never place a real bid the owner hasn't approved.
