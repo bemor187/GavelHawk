@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Standing checks from ROADMAP.md, in one command:  bash tests/check.sh
+# 1 syntax, 2 unit tests, 3 load test, 4 no layout knowledge outside the site folder.
+set -u
+cd "$(dirname "$0")/.."
+fail=0
+echo "== 1. syntax"
+for f in $(git ls-files '*.js') $(git ls-files --others --exclude-standard '*.js'); do
+  node --check "$f" >/dev/null 2>&1 || { echo "  syntax error: $f"; node --check "$f"; fail=1; }
+done
+echo "== 2. unit tests"
+node tests/lib/minidom.selftest.js >/dev/null || { echo "  minidom selftest failed"; fail=1; }
+node tests/run.js | tail -1; [ "${PIPESTATUS[0]}" -eq 0 ] || fail=1
+echo "== 3. load test"
+python tests/load.py || fail=1
+echo "== 4. selectors only in site code"
+# Site-specific ids/classes must not appear in core files.
+hits=$(grep -rnE "#currentBid|product-title|card-search|btnPostBid|btnAcceptbid|app-ux-timer|lnkAssetDetailLocation" src \
+  --include=*.js | grep -vE "^src/(content/selectors\.js|sites/[^/]+/)" || true)
+[ -z "$hits" ] || { echo "$hits"; fail=1; }
+[ $fail -eq 0 ] && echo "ALL CHECKS PASSED" || echo "CHECKS FAILED"
+exit $fail

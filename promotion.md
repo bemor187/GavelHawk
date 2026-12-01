@@ -24,6 +24,12 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-11-30 — A test suite that runs anywhere Node does
+**What's new:** GavelHawk has a committed test harness: 12 parser and cost tests that run with plain Node (no npm install), a headless Chrome load test, and one command (`bash tests/check.sh`) for every pre-push check.
+**How we got here:** Earlier test scripts lived in throwaway session folders and were lost. This time a ~680-line dependency-free DOM and CSS-selector engine lets the real content-script parser run against saved pages inside Node. Live page capture was blocked by the site's bot protection, so the fixtures are hand-built from selectors verified on the live site.
+**Interesting facts:** A deliberate break (removing the featured-carousel exclusion) is caught by the suite; breaking the price selector is not, because the label-based fallback still finds "Current Bid", which is the fallback doing its job.
+**Hook:** Zero dependencies, real parser, real Chrome: GavelHawk now tests itself before every push.
+
 ## 2026-11-30 — True cost simplified: no more travel guesswork
 **What's new:** The travel cost estimator is gone. True cost is now bid + buyer's premium + sales tax, everywhere (listing panel, result badges, dashboard). Distance to pickup still shows, and the "hide over N miles" filter still works.
 **How we got here:** Owner ruled per-mile cost not feasible. Removed the two settings and the travel line; settings loading now keeps only keys the current version knows, so older saved settings load fine and the dead keys disappear on the next save.

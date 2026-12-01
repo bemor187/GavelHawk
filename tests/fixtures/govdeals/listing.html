@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!-- SYNTHETIC fixture. Built 2026-11-30 from the GovDeals selectors verified live
+     on 2026-11-20 (see HANDOFF.md "Verified GovDeals selectors"). Live capture
+     from automation is blocked by the site's bot protection, so this mirrors the
+     verified structure, not a saved page. All names, addresses and ids are made up.
+     Replace with a real saved page (personal info stripped) when one is available. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>2009 Ford F-150 Pickup Truck | GovDeals</title></head>
+<body>
+<app-root>
+  <header><nav><a href="/en/search">Search</a> <a href="/en/login">Sign in</a></nav></header>
+  <main class="container">
+    <div class="product-details">
+      <h1 class="product-title">2009 Ford F-150 Pickup Truck &amp; Topper</h1>
+      <div class="row">
+        <span class="label">Current Bid</span>
+        <span id="currentBid">$1,236.00 USD (10 Bids)</span>
+      </div>
+      <div class="row">
+        <span class="label">Auction Close</span>
+        <app-ux-timer>21h50m(Nov 21, 2026 12:22 PM EST)</app-ux-timer>
+      </div>
+      <div class="row">
+        <span class="label">Location</span>
+        <a id="lnkAssetDetailLocation" href="#">Winona, Minnesota, USA</a>
+      </div>
+      <div class="row">
+        <span class="label">Buyer's Premium</span>
+        <span id="lblBuyerPremium" data-value="12.5">12.5%</span>
+      </div>
+      <p class="shipping">Pickup only. Shipping is not available for this item.</p>
+    </div>
+
+    <div id="onlineAuctionBidBox">
+      <input id="bid-box-input-bid-amount" type="number" placeholder="Enter Bid Amount">
+      <label><input id="isAutoBid" type="checkbox" checked> Autobid</label>
+      <a id="btnPostBid" href="javascript:void(0)" class="btn">Bid Now</a>
+      <div id="acceptStep" style="display: none">
+        <p>Please confirm your bid.</p>
+        <button id="btnAcceptbid">Accept Bid</button>
+      </div>
+    </div>
+
+    <section id="seller_information">
+      <h3>Seller Information</h3>
+      <p>City of Example Falls</p>
+      <a href="https://maps.google.com/?q=100+Example+Ave,+Winona,+MN+55987&amp;ll=44.05,-91.64">100 Example Ave, Winona, MN 55987</a>
+    </section>
+
+    <aside class="recommended">
+      <h4>You may also like</h4>
+      <div class="swiper"><a href="/en/asset/1111/2222">2011 Chevy Silverado</a> <span>USD 900.00</span></div>
+    </aside>
+  </main>
+</app-root>
+<script>
+  // Fixture-only: Bid Now reveals the Accept Bid step, like the live bid box.
+  document.getElementById("btnPostBid").addEventListener("click", function () {
+    document.getElementById("acceptStep").style.display = "block";
+  });
+  document.getElementById("btnAcceptbid").addEventListener("click", function () {
+    window.__fixtureAccepted = (window.__fixtureAccepted || 0) + 1;
+  });
+</script>
+</body>
+</html>

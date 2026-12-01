@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- SYNTHETIC fixture (see listing.html). GovDeals search results, grid view.
+     Covers: normal price, "Free" card, CAD price, a lot number that looks like a
+     ZIP ("25917-1"), a pickup-only card, a featured .swiper carousel that must be
+     skipped, and an asset link outside any card that must be skipped. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Search Results | GovDeals</title></head>
+<body>
+<app-root>
+  <div class="swiper featured">
+    <div class="card-search"><a class="link-click" href="/en/asset/9999/1" title="Featured Boat">Featured Boat</a>
+      <p class="card-amount" name="pAssetCurrentBid" title="5000">USD 5,000.00</p></div>
+  </div>
+  <div class="results-grid">
+    <div class="card-search">
+      <a class="link-click" href="/en/asset/4321/1001" title="2015 Ford F-250 Super Duty 4x4 Crew Cab Long Bed">2015 Ford F-250 Super Duty 4x4...</a>
+      <p class="card-amount" name="pAssetCurrentBid" title="275">USD 275.00</p>
+      <p class="card-grey" name="pAssetLocation" title="Nashville , Tennessee, USA">Nashville , Tennessee, USA</p>
+      <app-ux-timer>2d 3h(Dec 02, 2026 3:00 PM EST)</app-ux-timer>
+      <span class="lot">Lot 25917-1</span>
+    </div>
+    <div class="card-search">
+      <a class="link-click" href="/en/asset/4321/1002" title="Scrap Metal Pile">Scrap Metal Pile</a>
+      <p class="card-amount">Free</p>
+      <p class="card-grey" name="pAssetLocation">Port St. Lucie, Florida, USA</p>
+      <app-ux-timer>5h10m(Nov 30, 2026 11:15 PM EST)</app-ux-timer>
+      <span>Pick-up only</span>
+    </div>
+    <div class="card-search">
+      <a class="link-click" href="/en/asset/7777/2003" title="John Deere Riding Mower">John Deere Riding Mower</a>
+      <p class="card-amount" name="pAssetCurrentBid" title="1,450">CAD 1,450.00</p>
+      <p class="card-grey" name="pAssetLocation">Kingston, Ontario, Canada</p>
+      <app-ux-timer>1d 1h(Dec 01, 2026 9:30 AM EST)</app-ux-timer>
+    </div>
+  </div>
+  <footer><a href="/en/asset/5555/3">Recently viewed: Forklift</a></footer>
+</app-root>
+</body>
+</html>

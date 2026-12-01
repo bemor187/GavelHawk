@@ -1,0 +1,37 @@
+// Shared helpers: true cost, settings cleanup, listing keys.
+module.exports = ({ test, assert, loadScripts }) => {
+  const { GH } = loadScripts(["src/shared/cost.js"]);
+
+  test("trueCost = bid + premium + tax, no travel", () => {
+    const c = GH.trueCost(100, { buyerPremiumPct: 10, salesTaxPct: 6.5 });
+    assert.equal(c.premium, 10);
+    assert.ok(Math.abs(c.tax - 7.15) < 1e-9);
+    assert.ok(Math.abs(c.total - 117.15) < 1e-9);
+    assert.equal("travel" in c, false);
+  });
+
+  test("cleanSettings keeps known keys and drops retired ones", () => {
+    const s = GH.cleanSettings({ homeZip: "12345", maxMiles: 50, costPerMile: 0.7, roundTrip: true });
+    assert.equal(s.homeZip, "12345");
+    assert.equal(s.maxMiles, 50);
+    assert.equal(s.salesTaxPct, GH.DEFAULT_SETTINGS.salesTaxPct);
+    assert.equal("costPerMile" in s, false);
+    assert.equal("roundTrip" in s, false);
+  });
+
+  test("cleanSettings(undefined) returns the defaults", () => {
+    assert.deepEqual({ ...GH.cleanSettings(undefined) }, { ...GH.DEFAULT_SETTINGS });
+  });
+
+  test("listingKey reads /asset/<account>/<asset>", () => {
+    assert.equal(GH.listingKey("https://www.govdeals.com/en/asset/4321/1001?x=1"), "4321-1001");
+    assert.equal(GH.listingKey("https://example.com/item?id=9"), "https://example.com/item");
+  });
+
+  test("getSettings reads storage through cleanSettings", async () => {
+    const ctx = loadScripts(["src/shared/cost.js"], { store: { settings: { homeZip: "99999", roundTrip: false } } });
+    const s = await ctx.GH.getSettings();
+    assert.equal(s.homeZip, "99999");
+    assert.equal("roundTrip" in s, false);
+  });
+};

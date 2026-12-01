@@ -70,6 +70,8 @@ looked at it. Then: bump `manifest.json` version, tag `vX.Y.0`, note it in `prom
 
 ## Standing checks (run before every push)
 
+All of these in one command: `bash tests/check.sh`.
+
 1. **Syntax:** `node --check` on every `.js` file (`--input-type=module` for `src/background.js`).
 2. **Unit tests:** `node tests/run.js` passes (exists from M1.4; until then, skip).
 3. **Load test:** extension loads in Chrome with no service-worker or console errors
@@ -100,7 +102,7 @@ Make what exists work before adding more.
   Check: no `travel`/`costPerMile`/`roundTrip` left (`grep -rn`); old saved settings load without errors.
 - [ ] **M1.3 Verify background checks.** Outbid alert and saved-search "new listing" alert on live data.
   Check: both notifications seen; a second check doesn't re-alert on the same items.
-- [ ] **M1.4 Commit a test harness.** `tests/run.js` (Node, no install) runs parser tests on saved
+- [x] **M1.4 Commit a test harness.** (done 2026-11-30; fixtures synthetic, see HANDOFF) `tests/run.js` (Node, no install) runs parser tests on saved
   fixtures in `tests/fixtures/govdeals/`; `tests/load.py` loads the extension in headless Chrome.
   Check: both run clean from a fresh clone.
 - [ ] **M1.5 Autobid decision.** Ask the owner: leave GovDeals' Autobid box as is (bid = max), or

@@ -81,15 +81,7 @@ Claimed: —
 Watch an item with a "My bid" below its current price, click **Check now** in the dashboard, expect an
 "Outbid" notification. Save a search and confirm a second check alerts only on new listings.
 
-### M1.4 Commit a test harness
-Claimed: Claude (overnight run), 2026-11-30
-Earlier harnesses lived in session scratchpads and are gone. Add `tests/run.js` (Node, no npm install:
-load `selectors.js` against saved HTML fixtures with a tiny DOM, or use Playwright if present) and
-`tests/load.py` (load the extension in headless Chrome, open dashboard and popup, fail on any console error).
-Save fixtures of a listing page and a results page to `tests/fixtures/govdeals/`, with personal info stripped.
-Loading recipe that works: branded Chrome 137+ ignores `--load-extension`. Launch with
-`--headless=new --remote-debugging-pipe --enable-unsafe-extension-debugging` and send the CDP command
-`Extensions.loadUnpacked {path}`. Or use Playwright's bundled Chromium with `--load-extension`.
+### M1.4 Commit a test harness: DONE 2026-11-30 (see Done and "Test harness" below)
 
 ### M1.5 Autobid decision (owner)
 Claimed: —
@@ -125,6 +117,7 @@ check the notification. Needs M1.1 done first.
 | v0.1.3 | 2026-11-20 | Bid N seconds before close, exact close time from the site's own API responses; notifications fixed. Live dry runs fired 2.993 s (3 s lead) and 1.999 s (2 s lead) before close, but the owner reports it doesn't work for him (M1.1) |
 | docs | 2026-11-29 | `promotion.md`, support/funding section in README |
 | M0 | 2026-11-30 | `ROADMAP.md` (milestones, checks, loops) and this self-contained handoff |
+| M1.4 | 2026-11-30 | `bash tests/check.sh` runs every standing check. `tests/run.js` (Node, no install, tiny DOM in `tests/lib/minidom.js`) runs parser tests on `tests/fixtures/govdeals/`; `tests/load.py` loads the extension in Playwright Chromium. Fixtures are **synthetic** (live capture blocked by GovDeals bot protection) |
 | M1.2 | 2026-11-30 | Travel cost removed: true cost = bid + premium + tax. Panel shows a Distance row instead. `cleanSettings()` keeps only known keys, so old settings with `costPerMile`/`roundTrip` load and are dropped on next save (verified by `tests/load.py`). Distance display and filter kept |
 
 ---
@@ -166,6 +159,19 @@ Auctions auto-extend near close; the timer code follows extensions.
 `armed`, optional `dryRun`), `lastBidResult`, `lastLead`, `zipCache` (keyed by ZIP or `st/city`).
 `listingKey` = `<account>-<asset>` from `/asset/<account>/<asset>`. Worker tab ids: `chrome.storage.session.workerTabs`
 (content.js skips its UI there). M2 moves records into IndexedDB with a one-time migration.
+
+### Test harness (M1.4)
+
+- `bash tests/check.sh`: all standing checks (syntax, unit tests, load test, no selectors outside site code). Run before every push.
+- `node tests/run.js`: unit tests. Each `tests/unit/*.js` exports `({test, assert, loadPage, loadScripts}) => {}`.
+  `loadPage(fixture, url)` parses a fixture with `tests/lib/minidom.js` and runs the page scripts in a `vm` context.
+  Arrays from the vm context have a different prototype: compare with `Array.from(...)` in `deepEqual`.
+- `python tests/load.py`: loads the extension in Playwright's bundled Chromium (`channel="chromium"`; the headless
+  shell has no extensions), opens dashboard and popup, fails on console errors; also checks old settings migrate.
+- **Fixtures are synthetic.** GovDeals' bot protection ("Access Denied", Akamai) blocks automated browsers, and getting
+  around that was deliberately not attempted. The fixtures copy the selectors verified live on 2026-11-20. Owner: to add a
+  real one, open a listing, Ctrl+S "Webpage, HTML only" won't include rendered content, so use DevTools → Elements →
+  right-click `<html>` → Copy outerHTML, strip your name/account, save to `tests/fixtures/govdeals/`.
 
 ### Loading and testing by hand
 
