@@ -91,10 +91,14 @@ Done when: practice runs at 5 s and 2 s fire within ±0.5 s from the popup UI on
 
 ### M1.2 Remove the travel cost estimator: DONE 2026-11-30 (see Done)
 
-### M1.3 Verify background checks
-Claimed: Claude (overnight run), 2026-11-30 (offline fixture checks)
-Watch an item with a "My bid" below its current price, click **Check now** in the dashboard, expect an
-"Outbid" notification. Save a search and confirm a second check alerts only on new listings.
+### M1.3 Verify background checks: OFFLINE VERIFIED, live check left to owner
+Claimed: Claude (overnight run), 2026-11-30
+`python tests/e2e_checks.py` (fake GovDeals site, one browser, ~30 s): 8/8 PASS. Saving a search doesn't alert; the
+first Check now gives one "Outbid" alert (My bid $1,000, page price $1,500) and no search alert; the second check doesn't
+repeat Outbid and gives exactly "1 new: Trucks" naming the new card; watchlist price refreshed; badge "1".
+Limits: the test captures `chrome.notifications.create` calls, so it proves the alerts are *sent*, not that Windows shows
+them. "Ending soon" isn't covered. **Owner:** on a real watched item, set My bid below the current price, click Check
+now, and confirm the Windows notification appears.
 
 ### M1.4 Commit a test harness: DONE 2026-11-30 (see Done and "Test harness" below)
 
@@ -117,7 +121,7 @@ check the notification. Needs M1.1 done first.
 1. **Lead timer (M1.1)**: worker-restart bug reproduced and fixed offline; new-code e2e rerun pending (host ran low on memory); owner's exact symptom and a live practice run still needed.
 2. **No real bid placed yet**: needs owner approval (M1.6).
 3. **Autobid decision pending** (M1.5).
-4. Background alerts untested on live data (M1.3).
+4. Background alerts verified offline (M1.3); owner to confirm one live Windows notification.
 5. Only GovDeals grid view is verified. If there's a list view, check `.card-search` still matches.
 
 ---

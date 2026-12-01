@@ -18,5 +18,9 @@ echo "== 4. selectors only in site code"
 hits=$(grep -rnE "#currentBid|product-title|card-search|btnPostBid|btnAcceptbid|app-ux-timer|lnkAssetDetailLocation" src \
   --include=*.js | grep -vE "^src/(content/selectors\.js|sites/[^/]+/)" || true)
 [ -z "$hits" ] || { echo "$hits"; fail=1; }
+if [ "${1:-}" = "--e2e" ]; then
+  echo "== 5. offline end-to-end (background checks)"
+  (cd tests && python e2e_checks.py) || fail=1
+fi
 [ $fail -eq 0 ] && echo "ALL CHECKS PASSED" || echo "CHECKS FAILED"
 exit $fail

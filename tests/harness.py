@@ -86,6 +86,7 @@ class FakeSite:
 
     def __init__(self, skew_ms=0):
         self.lots = {}
+        self.pages = {}      # exact path (with query) -> html, e.g. search results
         self.skew_ms = skew_ms
         self.hits = []
         site = self
@@ -117,8 +118,8 @@ class FakeSite:
     def close(self):
         self.httpd.shutdown()
 
-    def add_lot(self, key, ends_at_ms, fixture="govdeals/listing.html"):
-        self.lots[key] = {"ends_at_ms": ends_at_ms, "fixture": fixture}
+    def add_lot(self, key, ends_at_ms, fixture="govdeals/listing.html", price=None):
+        self.lots[key] = {"ends_at_ms": ends_at_ms, "fixture": fixture, "price": price}
 
     def respond(self, host, path):
         self.hits.append(host + path)
@@ -133,6 +134,8 @@ class FakeSite:
                 return 404, "application/json", "{}"
             return 200, "application/json", json.dumps(
                 {"assetAuctionEndDateUTC": _iso(lot["ends_at_ms"]), "autoExtensionCount": 0})
+        if host.endswith("govdeals.com") and path in self.pages:
+            return 200, "text/html", self.pages[path]
         if host.endswith("govdeals.com") and "/asset/" in path:
             key = "-".join(path.split("/asset/")[1].split("?")[0].split("/")[:2])
             lot = self.lots.get(key)
@@ -143,6 +146,8 @@ class FakeSite:
             t = time.gmtime(lot["ends_at_ms"] / 1000 - 5 * 3600)
             stamp = time.strftime("%b %d, %Y %I:%M %p", t).replace(" 0", " ") + " EST"
             html = html.replace("21h50m(Nov 21, 2026 12:22 PM EST)", "1m(" + stamp + ")")
+            if lot.get("price") is not None:
+                html = html.replace("$1,236.00 USD (10 Bids)", "${:,.2f} USD (11 Bids)".format(lot["price"]))
             html = html.replace("</body>", _PAGE_FETCH + "</body>")
             return 200, "text/html", html
         return 404, "text/plain", "not in fixture site"

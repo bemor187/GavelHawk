@@ -24,6 +24,12 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-11-30 — Outbid and new-listing alerts proven (offline)
+**What's new:** The background checks now have an automated test: outbid alerts fire once and don't repeat, and a saved search alerts only on listings it hasn't seen.
+**How we got here:** Same offline stand-in site as the timed-bid tests; the test watches an item, saves a search, runs Check now twice and adds one new listing in between.
+**Interesting facts:** 8 of 8 checks pass. It proves the alerts are sent; seeing one on a real Windows desktop is the owner's last check, so don't claim "proven in production" yet.
+**Hook:** One new listing, one alert. No repeats, no spam.
+
 ## 2026-11-30 — Timed bids survive a sleepy Chrome
 **What's new:** Timed ("N seconds before close") bids now recover if Chrome stops GavelHawk's background worker mid-countdown, the popup can read the closing time even from a tab opened before the extension loaded, there's a "Practice run" checkbox, and the popup shows the last result in case Windows hides the notification.
 **How we got here:** Built an offline stand-in for the auction site (a local HTTPS server the test browser is pointed at), so the whole timed-bid flow runs end to end without touching the real site. Normal runs hit the target exactly (5.0 s and 2.0 s before close, results within 50 ms); stopping the background worker after arming made the bid silently vanish. That's now fixed by having the listing tab reconnect and the worker resume the bid from storage. Also found and closed a path where a "dry run" with a set time would have bid for real.

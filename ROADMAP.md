@@ -100,7 +100,7 @@ Make what exists work before adding more.
   settings and docs. True cost becomes bid + buyer's premium + sales tax.
   Keep distance display and the "hide over N miles" filter (see `HANDOFF.md` decision note).
   Check: no `travel`/`costPerMile`/`roundTrip` left (`grep -rn`); old saved settings load without errors.
-- [ ] **M1.3 Verify background checks.** Outbid alert and saved-search "new listing" alert on live data.
+- [~] **M1.3 Verify background checks.** (offline verified 2026-11-30; live notification check: owner) Outbid alert and saved-search "new listing" alert on live data.
   Check: both notifications seen; a second check doesn't re-alert on the same items.
 - [x] **M1.4 Commit a test harness.** (done 2026-11-30; fixtures synthetic, see HANDOFF) `tests/run.js` (Node, no install) runs parser tests on saved
   fixtures in `tests/fixtures/govdeals/`; `tests/load.py` loads the extension in headless Chrome.
