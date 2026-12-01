@@ -82,7 +82,7 @@ Watch an item with a "My bid" below its current price, click **Check now** in th
 "Outbid" notification. Save a search and confirm a second check alerts only on new listings.
 
 ### M1.4 Commit a test harness
-Claimed: —
+Claimed: Claude (overnight run), 2026-11-30
 Earlier harnesses lived in session scratchpads and are gone. Add `tests/run.js` (Node, no npm install:
 load `selectors.js` against saved HTML fixtures with a tiny DOM, or use Playwright if present) and
 `tests/load.py` (load the extension in headless Chrome, open dashboard and popup, fail on any console error).
