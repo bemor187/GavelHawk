@@ -2,13 +2,65 @@
 
 **Standing rule for every agent:** After each work session, add detailed updates (what changed, what works, what's next, honest limits) to `promotion.md` for the promotion team. Then re-add this exact note to the top of this handoff file whenever you rewrite it.
 
-> **Overnight run 2026-11-30 (in progress):** M1.2, M1.4 done; M1.1 fixes in (live check pending); M1.3 offline-verified;
-> M2 and M3 done (awaiting owner review); now on M4. Full morning summary will replace this note.
+## ☀️ Morning summary: overnight run 2026-11-30 (Claude, unattended)
+
+**Done:** M1.2, M1.4, M2 (all five tasks), M3 (all five), M4 (all seven). **Partly done:** M1.1 (fixes in, final timing
+rerun and live check pending) and M1.3 (verified offline; live notification check pending). **Skipped (owner-gated):**
+M1.5, M1.6. No real bid was placed. Nothing was clicked on a live GovDeals page. No tags, no releases, nothing published.
+Everything is pushed to `main`, one commit per task.
+
+### Verified vs untested
+
+| Area | Verified (what was actually run) | Not verified |
+|---|---|---|
+| M1.2 travel cost removed | grep clean; load test seeds old settings, saves, retired keys gone | n/a |
+| M1.4 test harness | `bash tests/check.sh` passes from a fresh clone | Fixtures are **synthetic**: GovDeals blocks automated browsers ("Access Denied") and getting around that was deliberately not tried |
+| M1.1 lead timer | Old code, offline fake site: 5 s / 2 s / 3 s with clock skew all fired exactly; **stopping the service worker after arming lost the bid** (bug). Fixed. New code: popup fallback and set-time practice run pass | New-code reruns of `console5 console2 skew popup2 restart offline_real` (the run was stopped by the host for low memory, not by a failure). Live practice run (owner) |
+| M1.3 background checks | `tests/e2e_checks.py`: outbid alert once, no repeat; saved search alerts only on the new card | A real Windows notification on a real watched item |
+| M2 multi-site core | Unit tests, load test (migration in real IndexedDB, run twice = no-op), e2e panel/badges | Your real data migrating (load over your install, check the dashboard) |
+| M3 lifecycle | 28 unit tests; e2e: manual bid capture (local fake page), closed lot settles to lost with final price and notification, account import | **GovDeals account-page layout is a guess**; a real closed auction you bid on |
+| M4 dashboard | 5,000 records: 336 filter combinations match a reference; browser search < 5 ms; views, hide, CSV export | Your own day-to-day use |
+
+### Needs the owner
+
+1. **Tell us the exact lead-timer symptom you saw** (no notification? wrong time? never armed? an error?).
+2. Load this version over your current install. Check that the Auctions tab shows all your watched items and notes.
+   The old data is backed up in storage as `legacyV02`.
+3. Practice run from the popup on a live lot: tick **Practice run (no bid is placed)** and try 5 s and 2 s. The popup now shows the last result.
+4. On a real watched item, set My bid below the current price and click **Check now**. Confirm the Windows notification shows.
+5. Open GovDeals **My Bids** (and Won/Lost) and click **Read this page** in the popup. Check the statuses in the dashboard.
+   If they're wrong, save the page (DevTools → Copy outerHTML, strip personal info) into `tests/fixtures/govdeals/`.
+6. Decide M1.5 (Autobid on/off) and approve M1.6 (first real bid). Review M2–M4 and decide on version tags (none were made).
+
+### Exact next task (for the next agent)
+
+**M1.1 verification:** with at least 1.5 GB free RAM, run `cd tests && python e2e_snipe.py console5 console2 skew popup2 restart offline_real`
+(~90 s per case, fully offline). All six must PASS. `restart` proves the worker-restart fix. `offline_real` clicks Bid Now / Accept Bid
+**only on the local fake page**. Record the results in M1.1 below. Then wait for the owner's live practice run.
+
+### Assumptions made overnight (no one to ask)
+
+- Pushed straight to `main` per this file's session loop, not PR branches.
+- Built M2–M4 while M1 waits on the owner, because the run's instructions listed them in order and M1's remaining items are owner-gated.
+- Scheduled bids stay in `chrome.storage.local.bids` (an operational queue). Only watchlist and notes moved to records.
+- Without the account page, "won" means "high bidder at the last check before close". The history line says so.
+- The account-page reader is generic because the real layout is unknown. The user picks which page it is (bids/won/lost).
+- Distance display and filter kept (M1.2 decision note).
+- Manifest per-site entries are now generated (`node tools/gen-manifest.js`). Its JSON formatting changed (expanded arrays), but not its content.
+
+### Incidents
+
+- While building the M1.1 harness, one GET request for a made-up asset page (`/en/asset/4321/1001`) reached the real
+  govdeals.com from a tab the extension opened. Playwright's request routing doesn't cover such tabs. The site answered "Access Denied".
+  It was read-only: no login, no form, no bid. The harness now maps the hosts browser-wide to a local server, so this can't recur.
+- The host stopped the long timing run for low memory. Orphaned test browsers were cleaned up, and that run wasn't restarted.
+
+---
 
 **You need nothing but this file to start.** Read it top to bottom, then follow "How to work" below.
 `ROADMAP.md` holds the full plan, the loops and every milestone's checks; this file says where we are now.
 
-Last updated: 2026-11-30 by Claude (web session). Current version: **v0.1.3**. Current milestone: **M1: Stabilize GovDeals**.
+Last updated: 2026-11-30 (overnight) by Claude. Manifest version still **0.1.3** (no bump or tag without the owner). M1 waits on the owner; M2–M4 code-complete, awaiting owner review.
 
 ---
 
@@ -54,7 +106,7 @@ If you get stuck, don't leave silent half-work: write a blocker here with exact 
 
 ## Task queue (M1, in order)
 
-### M1.1 Fix the "seconds before close" lead timer  ← START HERE
+### M1.1 Fix the "seconds before close" lead timer  ← NEXT: rerun e2e (see Morning summary)
 Claimed: Claude (overnight run), 2026-11-30 (fixture dry runs only)
 Owner says it doesn't work (2026-11-30). Exact symptom still not recorded: **ask the owner what he saw.**
 

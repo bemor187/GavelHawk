@@ -96,10 +96,13 @@ low-stakes bid only with Brian's OK. Then M2: multi-site core. Web Store is not 
 ## Never claim
 
 - That a real bid has been placed.
-- That background outbid or saved-search alerts are proven.
+- That background outbid or saved-search alerts are proven in real use (verified offline only).
 - That it is on the Chrome Web Store.
 - That it supports any auction site besides GovDeals (multi-site is planned, not built).
-- That "seconds before close" bidding works reliably (reported bug, M1.1).
+- That "seconds before close" bidding works reliably (fix in, final checks pending, M1.1).
+- That reading GovDeals account pages (My Bids / Won / Lost) works: built on a guessed layout, unverified.
+- That won/lost detection is exact: without the account page, "won" means high bidder at the last check.
+- That the test fixtures are real GovDeals pages: they are hand-built from verified selectors.
 - Travel cost estimates (removed in M1.2).
 - That automated bidding is definitely allowed. Tell people to check GovDeals' terms.
 - Do not include Brian's home ZIP, or any other personal defaults, in a public post.
