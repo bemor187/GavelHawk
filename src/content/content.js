@@ -145,7 +145,7 @@
     const miles = where ? await milesBetween(s.homeZip, where) : null;
     // Use the listing's own buyer's premium when the page shows one.
     const sc = d.premiumPct != null ? { ...s, buyerPremiumPct: d.premiumPct } : s;
-    const c = trueCost(d.price || 0, sc, miles);
+    const c = trueCost(d.price || 0, sc);
 
     const el = document.createElement("div");
     el.id = "gh-panel";
@@ -157,7 +157,7 @@
           <div>Bid</div><div>${money(c.price)}</div>
           <div>Premium ${sc.buyerPremiumPct}%</div><div>${money(c.premium)}</div>
           <div>Tax ${s.salesTaxPct}%</div><div>${money(c.tax)}</div>
-          <div>Travel ${miles == null ? "(no location found)" : miles + " mi" + (s.roundTrip ? " ×2" : "")}</div><div>${money(c.travel)}</div>
+          <div>Distance</div><div>${miles == null ? "—" : miles + " mi"}</div>
           <div>Time left</div><div>${timeLeft(d.endsAt)}</div>
         </div>
         ${miles != null && miles > s.maxMiles ? `<div class="gh-warn">Past your ${s.maxMiles} mi limit</div>` : ""}
@@ -203,7 +203,7 @@
       const key = listingKey(it.url);
       const where = it.zip || it.location;
       const miles = where ? await milesBetween(s.homeZip, where) : null;
-      const c = trueCost(it.price || 0, s, miles);
+      const c = trueCost(it.price || 0, s);
       let badge = it.card.querySelector(".gh-badge");
       if (!badge) { badge = document.createElement("div"); badge.className = "gh-badge"; it.card.prepend(badge); }
       const html = `${it.price != null ? money(c.total) + " true" : ""}${miles != null ? ` · ${miles} mi` : ""}` +

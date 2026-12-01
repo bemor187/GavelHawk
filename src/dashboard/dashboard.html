@@ -67,13 +67,11 @@
       <h2>Settings</h2>
       <form id="settingsForm" class="grid">
         <label>Home ZIP <input name="homeZip" pattern="\d{5}" required></label>
-        <label>Max travel (miles) <input name="maxMiles" type="number" min="1" required></label>
+        <label>Max distance (miles) <input name="maxMiles" type="number" min="1" required></label>
         <label>Buyer's premium % <input name="buyerPremiumPct" type="number" step="0.1" min="0"></label>
         <label>Sales tax % <input name="salesTaxPct" type="number" step="0.1" min="0"></label>
-        <label>Cost per mile ($) <input name="costPerMile" type="number" step="0.01" min="0"></label>
         <label>Check every (minutes) <input name="pollMinutes" type="number" min="5"></label>
-        <label class="check"><input name="roundTrip" type="checkbox"> Count round trip</label>
-        <label class="check"><input name="hideTooFar" type="checkbox"> Hide listings past max travel</label>
+        <label class="check"><input name="hideTooFar" type="checkbox"> Hide listings past max distance</label>
         <label class="check"><input name="hidePickupOnly" type="checkbox"> Hide pickup-only listings</label>
         <div class="actions"><button>Save settings</button> <span id="saved" class="hint"></span></div>
       </form>

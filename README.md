@@ -6,9 +6,9 @@ A Chrome extension that cuts the time you spend on [GovDeals](https://www.govdea
 |---|---|
 | **Watchlist dashboard** | One page with every watched listing: current bid, true cost, distance, time left, status. |
 | **Saved-search alerts** | Checks your saved searches in the background and notifies you when new listings appear. |
-| **True cost** | Bid + buyer's premium + sales tax + travel, shown on listings, results and the dashboard. |
+| **True cost** | Bid + buyer's premium + sales tax, shown on listings, results and the dashboard. |
 | **Outbid alerts** | Desktop notification when the price passes your bid, plus an "ending soon" alert. |
-| **Quick filters** | Hide listings past your travel limit or marked pickup-only, right on the results page. |
+| **Quick filters** | Hide listings past your distance limit or marked pickup-only, right on the results page. |
 | **Private notes** | A note box on every listing; notes also show as badges on search results. |
 | **Timed bids** | Pick 10 to 2 seconds before close (or a set time); GavelHawk reads the exact closing time, opens the listing and places the bid, following any auto-extension. |
 
@@ -26,10 +26,9 @@ Everything is changeable in **Dashboard → Settings**:
 | Setting | Default |
 |---|---|
 | Home ZIP | 34951 |
-| Max travel | 80 miles |
+| Max distance | 80 miles |
 | Buyer's premium | 10% (varies by seller, check the listing) |
 | Sales tax | 6.5% |
-| Cost per mile | $0.70, round trip |
 | Check every | 30 minutes |
 
 Distances are estimated from ZIP codes (straight line × 1.2) using the free [Zippopotam.us](https://zippopotam.us) lookup, cached locally. Settings and data can be exported and imported as JSON.

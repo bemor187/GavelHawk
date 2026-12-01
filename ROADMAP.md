@@ -93,7 +93,7 @@ Make what exists work before adding more.
 - [ ] **M1.1 Fix the "seconds before close" lead timer.** Owner reports it doesn't work.
   Check: a dry run at 5 s and 2 s lead fires within ±0.5 s on a live lot, from the popup UI
   (not only the console), and a real-lot test passes once the owner approves.
-- [ ] **M1.2 Remove the travel cost estimator.** Owner decision: not feasible.
+- [x] **M1.2 Remove the travel cost estimator.** (done 2026-11-30) Owner decision: not feasible.
   Remove cost-per-mile, round-trip and the travel line from true cost, the panel, the dashboard,
   settings and docs. True cost becomes bid + buyer's premium + sales tax.
   Keep distance display and the "hide over N miles" filter (see `HANDOFF.md` decision note).

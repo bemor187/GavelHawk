@@ -1,7 +1,7 @@
 // GavelHawk background worker: timed bids, watchlist refresh, outbid and
 // ending-soon alerts, and saved-search alerts.
 import "./shared/cost.js";
-const { getSettings, DEFAULT_SETTINGS, listingKey, milesBetween, money } = globalThis.GH;
+const { getSettings, cleanSettings, listingKey, milesBetween, money } = globalThis.GH;
 
 const local = chrome.storage.local, session = chrome.storage.session;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,7 +14,7 @@ async function ensurePollAlarm() {
 }
 chrome.runtime.onInstalled.addListener(async () => {
   const { settings } = await local.get("settings");
-  await local.set({ settings: { ...DEFAULT_SETTINGS, ...(settings || {}) } });
+  await local.set({ settings: cleanSettings(settings) });
   ensurePollAlarm();
 });
 chrome.runtime.onStartup.addListener(ensurePollAlarm);

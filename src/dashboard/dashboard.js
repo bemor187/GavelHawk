@@ -19,7 +19,7 @@ async function renderWatchlist() {
   const { watchlist = {} } = await chrome.storage.local.get("watchlist");
   const rows = Object.values(watchlist).sort((a, b) => (a.endsAt || 9e15) - (b.endsAt || 9e15));
   $("watchRows").innerHTML = rows.length ? rows.map((it) => {
-    const c = trueCost(it.price || 0, s, it.miles);
+    const c = trueCost(it.price || 0, s);
     const out = it.myBid && it.price > it.myBid && !it.highBidder;
     const status = it.endsAt && it.endsAt < Date.now() ? "Ended"
       : it.highBidder ? '<span class="status-win">High bidder</span>'
@@ -140,7 +140,7 @@ async function loadSettings() {
 }
 $("settingsForm").onsubmit = async (e) => {
   e.preventDefault();
-  const f = e.target, cur = await getSettings(), next = { ...cur };
+  const f = e.target, cur = await getSettings(), next = { ...cur };  // getSettings drops retired keys
   for (const el of f.elements) {
     if (!el.name) continue;
     next[el.name] = el.type === "checkbox" ? el.checked : el.type === "number" ? parseFloat(el.value) || 0 : el.value.trim();

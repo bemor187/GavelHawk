@@ -3,27 +3,34 @@
 (function () {
   const DEFAULT_SETTINGS = {
     homeZip: "34951",        // where you pick up from
-    maxMiles: 80,            // furthest you'll travel
+    maxMiles: 80,            // furthest you'll drive for pickup
     buyerPremiumPct: 10,     // varies by seller, check each listing
     salesTaxPct: 6.5,        // set to your local rate, 0 if exempt
-    costPerMile: 0.7,        // fuel + wear, dollars per mile
-    roundTrip: true,         // count the drive back
     pollMinutes: 30,         // how often to check watchlist and searches
     hideTooFar: true,        // filter: hide listings past maxMiles
     hideOverMax: false,      // filter: hide listings past a search's max price
     hidePickupOnly: false    // filter: hide "pickup only" listings
   };
 
-  async function getSettings() {
-    const { settings } = await chrome.storage.local.get("settings");
-    return { ...DEFAULT_SETTINGS, ...(settings || {}) };
+  // Defaults filled in, and only known keys kept: settings saved by an older
+  // version may carry keys that were removed later (e.g. the per-mile cost
+  // settings dropped in M1.2). Those are ignored and vanish on the next save.
+  function cleanSettings(saved) {
+    const s = { ...DEFAULT_SETTINGS };
+    for (const k of Object.keys(DEFAULT_SETTINGS)) if (saved && saved[k] !== undefined) s[k] = saved[k];
+    return s;
   }
 
-  function trueCost(price, s, miles) {
+  async function getSettings() {
+    const { settings } = await chrome.storage.local.get("settings");
+    return cleanSettings(settings);
+  }
+
+  // True cost = bid + buyer's premium + sales tax (on bid + premium).
+  function trueCost(price, s) {
     const premium = price * (s.buyerPremiumPct / 100);
     const tax = (price + premium) * (s.salesTaxPct / 100);
-    const travel = miles == null ? 0 : miles * (s.roundTrip ? 2 : 1) * s.costPerMile;
-    return { price, premium, tax, travel, total: price + premium + tax + travel };
+    return { price, premium, tax, total: price + premium + tax };
   }
 
   const money = (n) =>
@@ -95,5 +102,5 @@
     return Math.round(2 * R * Math.asin(Math.sqrt(h)) * 1.2);
   }
 
-  globalThis.GH = { DEFAULT_SETTINGS, getSettings, trueCost, money, timeLeft, listingKey, milesBetween };
+  globalThis.GH = { DEFAULT_SETTINGS, cleanSettings, getSettings, trueCost, money, timeLeft, listingKey, milesBetween };
 })();

@@ -74,18 +74,7 @@ Suspects, from reading the code (unconfirmed):
 - The armed tab is reloaded or navigated (SPA) and the `snipe` port disconnects, so it reports "tab closed".
 Done when: dry runs at 5 s and 2 s fire within ±0.5 s from the popup UI on a live lot.
 
-### M1.2 Remove the travel cost estimator
-Claimed: Claude (overnight run), 2026-11-30
-Owner decision 2026-11-30: not feasible, remove it. True cost becomes **bid + buyer's premium + sales tax**.
-- `src/shared/cost.js`: drop `costPerMile`, `roundTrip` from `DEFAULT_SETTINGS` and the `travel` part of `trueCost`.
-- `src/content/content.js`: remove the "Travel" row from the listing panel; badges show true cost and miles.
-- `src/dashboard/dashboard.html/.js`: remove the cost-per-mile and round-trip settings.
-- `README.md`, `CLAUDE.md`, `promotion.md`: remove travel from descriptions.
-- Old saved settings with those keys must still load (just ignore them).
-- **Decision note:** keep distance display and the "hide over N miles" filter. The owner asked for
-  ZIP/radius as changeable settings on 2026-11-20 and only ruled out the travel *cost*. If the owner says
-  distance should go too, that becomes a new task.
-Done when: `grep -rn "travel\|costPerMile\|roundTrip" src` finds nothing, and the load test is clean.
+### M1.2 Remove the travel cost estimator: DONE 2026-11-30 (see Done)
 
 ### M1.3 Verify background checks
 Claimed: —
@@ -136,6 +125,7 @@ check the notification. Needs M1.1 done first.
 | v0.1.3 | 2026-11-20 | Bid N seconds before close, exact close time from the site's own API responses; notifications fixed. Live dry runs fired 2.993 s (3 s lead) and 1.999 s (2 s lead) before close, but the owner reports it doesn't work for him (M1.1) |
 | docs | 2026-11-29 | `promotion.md`, support/funding section in README |
 | M0 | 2026-11-30 | `ROADMAP.md` (milestones, checks, loops) and this self-contained handoff |
+| M1.2 | 2026-11-30 | Travel cost removed: true cost = bid + premium + tax. Panel shows a Distance row instead. `cleanSettings()` keeps only known keys, so old settings with `costPerMile`/`roundTrip` load and are dropped on next save (verified by `tests/load.py`). Distance display and filter kept |
 
 ---
 

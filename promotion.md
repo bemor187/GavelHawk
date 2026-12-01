@@ -4,7 +4,7 @@ Last reviewed: 2026-11-30 (America/New_York).
 
 ## What it is
 
-A Chrome MV3 extension for GovDeals (govdeals.com): watchlist dashboard, true cost (bid + buyer's premium + sales tax + travel), saved-search alerts, outbid / ending-soon alerts, distance and pickup-only filters, private notes, and timed bids. Plain JS, no build step. Repo: https://github.com/bemor187/GavelHawk
+A Chrome MV3 extension for GovDeals (govdeals.com): watchlist dashboard, true cost (bid + buyer's premium + sales tax), distance to pickup, saved-search alerts, outbid / ending-soon alerts, distance and pickup-only filters, private notes, and timed bids. Plain JS, no build step. Repo: https://github.com/bemor187/GavelHawk
 
 Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not affiliated with GovDeals or Liquidity Services.
 
@@ -21,6 +21,14 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 - v0.1.0: feature set written, loads cleanly, mock-page parser tests.
 - v0.1.1: live parser verification (logged out).
 - v0.1.2–0.1.3: signed-in bid-control work and timed-bid close-time handling, still without a real placed bid.
+
+## Build log (newest first)
+
+## 2026-11-30 — True cost simplified: no more travel guesswork
+**What's new:** The travel cost estimator is gone. True cost is now bid + buyer's premium + sales tax, everywhere (listing panel, result badges, dashboard). Distance to pickup still shows, and the "hide over N miles" filter still works.
+**How we got here:** Owner ruled per-mile cost not feasible. Removed the two settings and the travel line; settings loading now keeps only keys the current version knows, so older saved settings load fine and the dead keys disappear on the next save.
+**Interesting facts:** Verified with a headless Chrome load test that seeds old-style settings, opens the dashboard and saves: no console errors, retired keys gone, other values kept.
+**Hook:** True cost, no guesswork: bid + premium + tax, plus how far you'd drive.
 
 ## Update 2026-11-30: roadmap and direction
 
@@ -50,7 +58,7 @@ low-stakes bid only with Brian's OK. Then M2: multi-site core. Web Store is not 
 - That it is on the Chrome Web Store.
 - That it supports any auction site besides GovDeals (multi-site is planned, not built).
 - That "seconds before close" bidding works reliably (reported bug, M1.1).
-- Travel cost estimates (being removed).
+- Travel cost estimates (removed in M1.2).
 - That automated bidding is definitely allowed. Tell people to check GovDeals' terms.
 - Do not include Brian's home ZIP, or any other personal defaults, in a public post.
 
