@@ -92,7 +92,7 @@ Done when: practice runs at 5 s and 2 s fire within ±0.5 s from the popup UI on
 ### M1.2 Remove the travel cost estimator: DONE 2026-11-30 (see Done)
 
 ### M1.3 Verify background checks
-Claimed: —
+Claimed: Claude (overnight run), 2026-11-30 (offline fixture checks)
 Watch an item with a "My bid" below its current price, click **Check now** in the dashboard, expect an
 "Outbid" notification. Save a search and confirm a second check alerts only on new listings.
 
