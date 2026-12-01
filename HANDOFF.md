@@ -114,6 +114,18 @@ check the notification. Needs M1.1 done first.
 
 **After M1:** tag v0.2.0, then start M2 (multi-site core) from `ROADMAP.md`.
 
+## Task queue (M2, multi-site core; started overnight 2026-11-30 while M1 waits on the owner)
+
+### M2.1 Adapter contract + site registry
+Claimed: Claude (overnight run), 2026-11-30
+### M2.2 Port GovDeals into `src/sites/govdeals/` (+ M2.5 manifest generator)
+Claimed: Claude (overnight run), 2026-11-30
+### M2.3 IndexedDB auction store (`src/core/store.js`)
+Claimed: Claude (overnight run), 2026-11-30
+### M2.4 Migration of `watchlist`/`notes` into the store; core reads/writes records
+Claimed: Claude (overnight run), 2026-11-30
+
+
 ---
 
 ## Blockers
