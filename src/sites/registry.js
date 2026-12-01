@@ -1,0 +1,61 @@
+// Site registry and parsing helpers shared by every site adapter.
+// Plain script (no import/export): loaded as a content script, imported for
+// side effects by the background module, and script-tagged in extension pages.
+// See src/sites/adapter-contract.md.
+(function () {
+  if (globalThis.GHSites) return;
+  const sites = new Map();
+
+  const REQUIRED = ["id", "name", "matches", "isListingUrl", "listingKey"];
+  function register(a) {
+    for (const k of REQUIRED) if (a[k] == null) throw new Error(`GavelHawk adapter missing "${k}"`);
+    if (!/^[a-z0-9-]+$/.test(a.id)) throw new Error(`GavelHawk adapter id "${a.id}" must be lowercase letters/digits`);
+    sites.set(a.id, { capabilities: {}, ...a });
+  }
+  const all = () => [...sites.values()];
+  const byId = (id) => sites.get(id) || null;
+  const forUrl = (url) => { try { return all().find((s) => s.matches(String(url))) || null; } catch { return null; } };
+  // "<site>:<key>", the id of an auction record.
+  function recordId(url) {
+    const s = forUrl(url);
+    const k = s && s.listingKey(url);
+    return s && k ? `${s.id}:${k}` : null;
+  }
+  const isListingUrl = (url) => !!forUrl(url)?.isListingUrl(url);
+
+  // ---------- parsing helpers for adapters ----------
+  const text = (el) => (el ? el.innerText || el.textContent || "" : "").trim();
+  const num = (s) => { const m = String(s).replace(/,/g, "").match(/\$?\s*(\d+(\.\d+)?)/); return m ? +m[1] : null; };
+  const zipIn = (s) => (String(s).match(/\b(\d{5})(?:-\d{4})?\b/) || [])[1] || null;
+  const isVisible = (el) => !!(el && (el.offsetParent || el.getClientRects().length));
+
+  // The text that sits next to a label like "Current Bid".
+  function byLabel(patterns, root = document) {
+    const els = root.querySelectorAll("dt, th, label, span, div, p, strong, b, h3, h4, h5, li");
+    for (const pat of patterns) {           // patterns are in priority order
+      for (const el of els) {
+        const t = text(el);
+        if (t.length > 60 || !pat.test(t)) continue;
+        // Use the innermost element holding the label, not its wrappers.
+        if ([...el.children].some((c) => pat.test(text(c)))) continue;
+        const after = t.replace(new RegExp("^.*?" + pat.source + "\\s*:?", "i"), "").trim();
+        if (after) return after;
+        const sib = el.nextElementSibling;
+        if (sib && text(sib)) return text(sib);
+        const parentText = text(el.parentElement);
+        if (parentText.length < 200) {
+          const rest = parentText.replace(t, "").trim();
+          if (rest) return rest;
+        }
+      }
+    }
+    return null;
+  }
+  function pageHas(patterns) {
+    const body = document.body ? document.body.innerText : "";
+    return patterns.some((p) => p.test(body));
+  }
+
+  globalThis.GHSites = { register, all, byId, forUrl, recordId, isListingUrl };
+  globalThis.GHParseUtil = { text, num, zipIn, isVisible, byLabel, pageHas };
+})();
