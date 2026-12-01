@@ -3,7 +3,7 @@
 **Standing rule for every agent:** After each work session, add detailed updates (what changed, what works, what's next, honest limits) to `promotion.md` for the promotion team. Then re-add this exact note to the top of this handoff file whenever you rewrite it.
 
 > **Overnight run 2026-11-30 (in progress):** M1.2, M1.4 done; M1.1 fixes in (live check pending); M1.3 offline-verified;
-> M2 done (awaiting owner review); now on M3. Full morning summary will replace this note.
+> M2 and M3 done (awaiting owner review); now on M4. Full morning summary will replace this note.
 
 **You need nothing but this file to start.** Read it top to bottom, then follow "How to work" below.
 `ROADMAP.md` holds the full plan, the loops and every milestone's checks; this file says where we are now.
@@ -116,6 +116,11 @@ Owner picks a cheap item and amount. Schedule "5 s before close" from the popup;
 check the notification. Needs M1.1 done first.
 
 **After M1:** tag v0.2.0, then start M2 (multi-site core) from `ROADMAP.md`.
+
+## Task queue (M4, dashboard v2)
+
+### M4.1–M4.7 main table, search + keyword index, show/hide filters, hide per item, saved views, stats, CSV/JSON
+Claimed: Claude (overnight run), 2026-11-30
 
 ## Task queue (M3, lifecycle tracking)
 
