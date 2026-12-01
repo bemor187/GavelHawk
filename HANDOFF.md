@@ -52,7 +52,7 @@ If you get stuck, don't leave silent half-work: write a blocker here with exact 
 ## Task queue (M1, in order)
 
 ### M1.1 Fix the "seconds before close" lead timer  ← START HERE
-Claimed: —
+Claimed: Claude (overnight run), 2026-11-30 (fixture dry runs only)
 Owner says it doesn't work (2026-11-30). Exact symptom not recorded yet.
 1. Reproduce first. Load the extension, open a GovDeals listing closing within ~10 min, open the popup,
    pick "5 s before close", and schedule a **dry run**. Dry run isn't in the UI; from the dashboard tab's
