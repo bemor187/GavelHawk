@@ -4,7 +4,8 @@ A Chrome extension that cuts the time you spend on [GovDeals](https://www.govdea
 
 | Feature | What it does |
 |---|---|
-| **Watchlist dashboard** | One page with every watched listing: current bid, true cost, distance, time left, status. |
+| **Auctions dashboard** | Every auction you watch, bid on, win or lose in one table: search by keyword, show/hide filters (site, status, category, tag, price, dates, distance), saved views, win-rate stats, CSV/JSON export. |
+| **Status tracking** | Watching → bidding → winning/outbid → won/lost, updated in the background, with a dated history. Bids you place by hand are recorded too. |
 | **Saved-search alerts** | Checks your saved searches in the background and notifies you when new listings appear. |
 | **True cost** | Bid + buyer's premium + sales tax, shown on listings, results and the dashboard. |
 | **Outbid alerts** | Desktop notification when the price passes your bid, plus an "ending soon" alert. |

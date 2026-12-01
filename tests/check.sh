@@ -22,6 +22,8 @@ hits=$(grep -rnE "#currentBid|product-title|card-search|btnPostBid|btnAcceptbid|
 if [ "${1:-}" = "--e2e" ]; then
   echo "== 5. offline end-to-end (background checks)"
   (cd tests && python e2e_checks.py) || fail=1
+  echo "== 6. offline end-to-end (dashboard, 5,000 records)"
+  (cd tests && python e2e_dashboard.py) || fail=1
 fi
 [ $fail -eq 0 ] && echo "ALL CHECKS PASSED" || echo "CHECKS FAILED"
 exit $fail

@@ -24,6 +24,12 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-11-30 — The all-in-one auction dashboard
+**What's new:** A new Auctions dashboard: one table of every auction you've watched, bid on, won or lost, with instant keyword search, filters you can flip between "show only" and "hide" (site, status, category, tag, price, dates, distance), per-item hide, saved views like "Won this month", a stats strip with win rate and total spend, and CSV/JSON export.
+**How we got here:** Built a small search engine first (an inverted keyword index with prefix matching) as a pure, tested module, then the UI on top of it. Tested with 5,000 generated auctions: all 336 combinations of filter pairs, modes and toggles return exactly what a slow reference implementation returns.
+**Interesting facts:** In the browser, searching 5,000 auctions takes under 5 ms per keystroke (target was 200 ms); the first screen renders in about 0.4 s. CSV export guards against spreadsheet formula injection. Still GovDeals-only data in real use; multi-site is the next step.
+**Hook:** 5,000 auctions, searched in under 5 milliseconds.
+
 ## 2026-11-30 — Watching, bidding, winning, outbid, won, lost: tracked automatically
 **What's new:** Every auction now has a status that updates itself, with a dated history of each change. Bids GavelHawk places and bids you place by hand are both recorded. One extra check 2 minutes after an auction you bid on closes decides won or lost, and each notification type (outbid, ending, won, lost) can be switched off.
 **How we got here:** Status rules live in one small pure module with their own tests. Manual bids are caught by listening for the click on the site's final confirm button, skipping GavelHawk's own clicks so nothing is double-counted. Reading your account's My Bids / Won / Lost pages is a read-only button in the popup.

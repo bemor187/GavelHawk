@@ -82,9 +82,9 @@ def main():
         if "watchlist" in res["left"] or "notes" in res["left"] or "legacyV02" not in res["left"]:
             errors.append(f"migration: legacy keys not moved to legacyV02: {res['left']}")
         page = ctx.new_page(); watch(page, "dashboard-after-migration")
-        page.goto(f"chrome-extension://{ext}/src/dashboard/dashboard.html#watchlist")
+        page.goto(f"chrome-extension://{ext}/src/dashboard/dashboard.html#watchlist")   # old link -> Auctions, Watching view
         page.wait_for_timeout(1000)
-        if "Legacy truck" not in page.text_content("#watchRows"): errors.append("dashboard: migrated item not listed")
+        if "Legacy truck" not in page.text_content("#auctionRows"): errors.append("dashboard: migrated item not listed")
         page.goto(f"chrome-extension://{ext}/src/dashboard/dashboard.html#notes")
         page.wait_for_timeout(500)
         notes_html = page.evaluate("() => [...document.querySelectorAll('#noteList textarea')].map(t => t.value).join('|')")

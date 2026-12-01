@@ -119,8 +119,18 @@ check the notification. Needs M1.1 done first.
 
 ## Task queue (M4, dashboard v2)
 
-### M4.1–M4.7 main table, search + keyword index, show/hide filters, hide per item, saved views, stats, CSV/JSON
-Claimed: Claude (overnight run), 2026-11-30
+### M4.1–M4.7 main table, search + keyword index, show/hide filters, hide per item, saved views, stats, CSV/JSON: DONE 2026-11-30, awaiting owner review
+- `src/core/query.js` (`GHQuery`): inverted keyword index with prefix search over title/notes/tags/location/category/site,
+  filters (site, status, category, tag, price, ends, miles) each in show or hide mode, sorting, facets, stats, CSV in/out
+  (formula-looking cells neutralised; imported URLs must be http(s)).
+- Dashboard: **Auctions** tab is the default (old `#watchlist` links open it with the Watching view). Built-in views All /
+  Watching / Bidding now / Won this month / Lost, plus saved custom views (`chrome.storage.local.views`). Stats strip with
+  clickable status chips. 300 rows per page. No `alert/confirm/prompt` left in the dashboard (inline `#toast`).
+  UI written by a builder subagent from a spec, reviewed (escaping checked) and tested here.
+- Tests at 5,000 generated records (`tests/lib/gen-records.js`): unit tests check every filter alone and every pair, both
+  modes, with hidden/watched toggles (336 combinations), against a naive reference; worst query 3 ms in Node.
+  `tests/e2e_dashboard.py` in Chromium: 9/9 (search 0.5–3 ms per keystroke, first render ~0.4 s, view, hide, CSV export).
+- Known gaps: True cost column isn't sortable; editing a tag re-renders the table (focus can jump).
 
 ## Task queue (M3, lifecycle tracking)
 
@@ -170,6 +180,7 @@ watchlist and notes are all still there (Dashboard). The old data is kept in `ch
 | v0.1.3 | 2026-11-20 | Bid N seconds before close, exact close time from the site's own API responses; notifications fixed. Live dry runs fired 2.993 s (3 s lead) and 1.999 s (2 s lead) before close, but the owner reports it doesn't work for him (M1.1) |
 | docs | 2026-11-29 | `promotion.md`, support/funding section in README |
 | M0 | 2026-11-30 | `ROADMAP.md` (milestones, checks, loops) and this self-contained handoff |
+| M4.1–4.7 | 2026-11-30 | Dashboard v2: Auctions table, keyword search, show/hide filters, hide per item, saved views, stats, CSV/JSON. 5,000-record tests: 336 filter combinations match a reference; browser search < 5 ms |
 | M3.1–3.5 | 2026-11-30 | Lifecycle statuses with history, bid capture (GavelHawk + manual), account-page import (read only, layout unverified), settle check after close, notification toggles. e2e 17/17 offline |
 | M2.3/2.4 | 2026-11-30 | `src/core/store.js` (IndexedDB `gavelhawk`/`auctions`, indexes site/status/endsAt/keywords) holds one record per auction; `src/core/migrate.js` moves `watchlist`+`notes` into it once (originals kept in `legacyV02`). Content script reaches records via background messages (`getRecords`, `toggleWatch`, `setNote`, `setMyBid`). Backup format 3 (`records`); v0.2 backups still import. 21 unit tests, load test checks migration in real IndexedDB, e2e 12/12 |
 | M2.1/2.2/2.5 | 2026-11-30 | Adapter contract + `GHSites` registry; GovDeals moved to `src/sites/govdeals/` (git mv, history kept); core content script, popup, dashboard and background go through the adapter; manifest per-site parts generated (`tools/gen-manifest.js`, checked by `check.sh`). Same behaviour: 16 unit tests, load test, e2e background checks 8/8, popup fallback and set-time dry run pass |

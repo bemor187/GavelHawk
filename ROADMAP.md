@@ -149,18 +149,19 @@ Check: on a real closed auction the owner bid on, the status and final price mat
 ### M4: Dashboard v2
 One detailed dashboard over every record.
 
-- [ ] **M4.1 Main table:** all auctions across sites. Columns: site, title, status, price, my max bid,
+- [x] **M4.1 Main table:** all auctions across sites. Columns: site, title, status, price, my max bid,
   final price, ends/ended, location, tags. Sortable. Click opens the listing.
-- [ ] **M4.2 Search and keyword index:** full-text search over title, notes, tags, location, category.
+- [x] **M4.2 Search and keyword index:** full-text search over title, notes, tags, location, category.
   Keywords are pulled from the title and category when the record is saved, plus user tags.
   Search results in < 200 ms at 5,000 records.
-- [ ] **M4.3 Filters:** site, status (watching / bidding / won / lost / ended), price range, date range,
+- [x] **M4.3 Filters:** site, status (watching / bidding / won / lost / ended), price range, date range,
   category, tag, distance. Each filter can show or hide.
-- [ ] **M4.4 Hide/show per item** and "show hidden" toggle.
-- [ ] **M4.5 Saved views** (e.g. "Won this month", "Trucks I'm bidding on").
-- [ ] **M4.6 Stats strip:** counts by status, total won spend, win rate.
-- [ ] **M4.7 Export/import** CSV and JSON of all records.
+- [x] **M4.4 Hide/show per item** and "show hidden" toggle.
+- [x] **M4.5 Saved views** (e.g. "Won this month", "Trucks I'm bidding on").
+- [x] **M4.6 Stats strip:** counts by status, total won spend, win rate.
+- [x] **M4.7 Export/import** CSV and JSON of all records.
 Check: test with 5,000 generated records; every filter combination returns correct results.
+(2026-11-30: done offline: every single filter and every pair x modes x toggles match a reference; owner review pending.)
 
 **Exit:** owner uses it as his main view; v0.5.0.
 

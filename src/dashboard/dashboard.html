@@ -11,7 +11,7 @@
   <header>
     <div class="brand">🦅 GavelHawk</div>
     <nav>
-      <a href="#watchlist">Watchlist</a>
+      <a href="#auctions">Auctions</a>
       <a href="#searches">Saved searches <span id="newBadge" class="pill" hidden></span></a>
       <a href="#bids">Scheduled bids</a>
       <a href="#notes">Notes</a>
@@ -21,13 +21,27 @@
   </header>
 
   <main>
-    <section id="watchlist">
-      <h2>Watchlist</h2>
-      <p class="hint">Add items with the <b>Watch</b> button on any GovDeals listing. Enter "My bid" to get outbid alerts.</p>
+    <section id="auctions">
+      <h2>Auctions</h2>
+      <div id="stats" class="stats"></div>
+      <div id="views" class="views"></div>
+      <div class="toolbar">
+        <input id="q" type="search" placeholder="Search title, notes, tags, location…" autocomplete="off">
+        <button id="exportCsv" class="secondary small">Export CSV</button>
+        <button id="exportJson" class="secondary small">Export JSON</button>
+        <span id="count" class="hint"></span>
+      </div>
+      <details class="filterbox" open><summary>Filters</summary><div id="filters"></div></details>
       <div class="table-wrap"><table>
-        <thead><tr><th>Item</th><th>Bid</th><th>True cost</th><th>Miles</th><th>Time left</th><th>My bid</th><th>Status</th><th></th></tr></thead>
-        <tbody id="watchRows"></tbody>
+        <thead><tr>
+          <th data-sort="site">Site</th><th data-sort="title">Title</th><th data-sort="status">Status</th>
+          <th data-sort="price">Price</th><th>True cost</th><th data-sort="myMaxBid">My max bid</th>
+          <th data-sort="finalPrice">Final price</th><th data-sort="endsAt">Ends</th>
+          <th data-sort="location">Location</th><th data-sort="miles">Miles</th><th>Tags</th><th></th>
+        </tr></thead>
+        <tbody id="auctionRows"></tbody>
       </table></div>
+      <p><button id="more" class="secondary" hidden>Show 300 more</button></p>
     </section>
 
     <section id="searches">
@@ -84,15 +98,19 @@
       <div class="actions">
         <button id="export" class="secondary">Export data</button>
         <label class="secondary filebtn">Import data <input id="import" type="file" accept="application/json" hidden></label>
+        <button id="exportCsvAll" class="secondary">Export all as CSV</button>
+        <label class="secondary filebtn">Import CSV <input id="importCsv" type="file" accept=".csv,text/csv" hidden></label>
       </div>
     </section>
   </main>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="../shared/cost.js"></script>
   <script src="../sites/registry.js"></script>
   <script src="../sites/govdeals/adapter.js"></script>
   <script src="../core/store.js"></script>
   <script src="../core/migrate.js"></script>
+  <script src="../core/query.js"></script>
   <script src="dashboard.js"></script>
 </body>
 </html>
