@@ -4,7 +4,7 @@
 //   - the bid box (exact auction end in UTC, to the second)
 //   - the server clock (to correct for a wrong PC clock)
 // It makes no requests of its own and sends nothing anywhere else. Field
-// parsing lives in selectors.js (GHParse.readApi); only the URL patterns are here.
+// parsing lives in adapter.js (readApi); only the URL patterns are here.
 (() => {
   const WANT = /maestro\.lqdt1\.com\/(buyers\/servertimestamp|bids\/bidbox\/)/i;
   // Keep the latest of each so content.js (which starts later, at

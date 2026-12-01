@@ -1,11 +1,17 @@
-// Runs on every GovDeals page: adds the GavelHawk panel to listings,
-// cost/distance badges and filters to search results, and does the
-// scraping and bid clicks that the background worker asks for.
+// Runs on every supported auction site page: adds the GavelHawk panel to
+// listings, cost/distance badges and filters to search results, and does the
+// scraping and bid clicks that the background worker asks for. Knows nothing
+// about any site's layout: everything goes through the site's adapter
+// (src/sites/<site>/adapter.js).
 (function () {
-  const { parseListing, parseResults, findBidControls, findConfirm } = GHParse;
-  const { getSettings, trueCost, money, timeLeft, listingKey, milesBetween } = GH;
+  const site = GHSites.forUrl(location.href);
+  if (!site) return;
+  const { parseListing, parseResults, findBidControls, findConfirm } = site;
+  const autoBidOn = () => (site.autoBidOn ? site.autoBidOn() : null);
+  const { getSettings, trueCost, money, timeLeft, milesBetween } = GH;
+  const listingKey = (url) => site.listingKey(url) || String(url).split("?")[0];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const isListing = () => /\/asset\//i.test(location.pathname);
+  const isListing = () => site.isListingUrl(location.href);
 
   async function waitFor(fn, ms = 15000) {
     const end = Date.now() + ms;
@@ -51,7 +57,6 @@
     if (!confirm) return { error: "Clicked Bid Now but no Accept Bid step appeared. Bid NOT confirmed; check the tab." };
     return { confirm };
   }
-  const autoBidOn = () => { const a = GHParse.SEL.autoBid && document.querySelector(GHParse.SEL.autoBid); return a ? a.checked : null; };
 
   async function placeBid(amount) {
     const st = await stageBid(amount);
@@ -74,7 +79,7 @@
   };
   window.addEventListener("message", (e) => {
     if (e.source !== window || !e.data || !e.data.__gavelhawk) return;
-    const r = GHParse.readApi(e.data.url, e.data.body);
+    const r = site.readApi ? site.readApi(e.data.url, e.data.body) : null;
     if (!r) return;
     if (r.endsAt) { apiData.endsAt = r.endsAt; apiData.key = r.key; }
     if (r.serverNow) { apiData.skew = r.serverNow - (e.data.sentAt + e.data.recvAt) / 2; apiData.haveClock = true; }

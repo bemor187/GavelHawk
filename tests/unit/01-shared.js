@@ -1,6 +1,6 @@
 // Shared helpers: true cost, settings cleanup, listing keys.
 module.exports = ({ test, assert, loadScripts }) => {
-  const { GH } = loadScripts(["src/shared/cost.js"]);
+  const { GH } = loadScripts(["src/shared/cost.js", "src/sites/registry.js", "src/sites/govdeals/adapter.js"]);
 
   test("trueCost = bid + premium + tax, no travel", () => {
     const c = GH.trueCost(100, { buyerPremiumPct: 10, salesTaxPct: 6.5 });

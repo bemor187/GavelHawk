@@ -14,7 +14,7 @@ const FIX = path.join(__dirname, "fixtures");
 const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 
 // Scripts a GovDeals page gets, in manifest order (minus pagehook/content UI).
-const PAGE_SCRIPTS = ["src/shared/cost.js", "src/content/selectors.js"];
+const PAGE_SCRIPTS = ["src/shared/cost.js", "src/sites/registry.js", "src/sites/govdeals/adapter.js"];
 
 // ---------- tiny test runner ----------
 const tests = [];

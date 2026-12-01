@@ -13,10 +13,11 @@ node tests/lib/minidom.selftest.js >/dev/null || { echo "  minidom selftest fail
 node tests/run.js | tail -1; [ "${PIPESTATUS[0]}" -eq 0 ] || fail=1
 echo "== 3. load test"
 python tests/load.py || fail=1
-echo "== 4. selectors only in site code"
+echo "== 4. selectors only in site code; manifest generated from sites"
+node tools/gen-manifest.js --check || fail=1
 # Site-specific ids/classes must not appear in core files.
 hits=$(grep -rnE "#currentBid|product-title|card-search|btnPostBid|btnAcceptbid|app-ux-timer|lnkAssetDetailLocation" src \
-  --include=*.js | grep -vE "^src/(content/selectors\.js|sites/[^/]+/)" || true)
+  --include=*.js | grep -vE "^src/sites/[^/]+/" || true)
 [ -z "$hits" ] || { echo "$hits"; fail=1; }
 if [ "${1:-}" = "--e2e" ]; then
   echo "== 5. offline end-to-end (background checks)"

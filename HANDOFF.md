@@ -39,7 +39,7 @@ If you get stuck, don't leave silent half-work: write a blocker here with exact 
 - **Never place a real bid the owner hasn't approved** (item and amount). Dry runs are fine.
 - Owner gates (ask first): real bids, adding a site that needs his login, anything that publishes
   (Web Store, public posts, promo), removing or renaming a feature he asked for.
-- All page-layout knowledge lives in `src/content/selectors.js` (moves to `src/sites/<site>/` in M2).
+- All page-layout knowledge lives in `src/sites/<site>/adapter.js` (contract in `src/sites/adapter-contract.md`).
 - Home ZIP, radius, tax and premium are defaults in `src/shared/cost.js` and must stay user-editable
   in Dashboard → Settings, because the extension will be distributed. Owner's defaults: ZIP 34951, 80 mi.
 - GovDeals has built-in proxy bidding, and its terms may restrict automated bidding. The README says so; keep that warning.
@@ -116,10 +116,8 @@ check the notification. Needs M1.1 done first.
 
 ## Task queue (M2, multi-site core; started overnight 2026-11-30 while M1 waits on the owner)
 
-### M2.1 Adapter contract + site registry
-Claimed: Claude (overnight run), 2026-11-30
-### M2.2 Port GovDeals into `src/sites/govdeals/` (+ M2.5 manifest generator)
-Claimed: Claude (overnight run), 2026-11-30
+### M2.1 Adapter contract + site registry: DONE 2026-11-30
+### M2.2 Port GovDeals into `src/sites/govdeals/` (+ M2.5 manifest generator): DONE 2026-11-30
 ### M2.3 IndexedDB auction store (`src/core/store.js`)
 Claimed: Claude (overnight run), 2026-11-30
 ### M2.4 Migration of `watchlist`/`notes` into the store; core reads/writes records
@@ -148,6 +146,7 @@ Claimed: Claude (overnight run), 2026-11-30
 | v0.1.3 | 2026-11-20 | Bid N seconds before close, exact close time from the site's own API responses; notifications fixed. Live dry runs fired 2.993 s (3 s lead) and 1.999 s (2 s lead) before close, but the owner reports it doesn't work for him (M1.1) |
 | docs | 2026-11-29 | `promotion.md`, support/funding section in README |
 | M0 | 2026-11-30 | `ROADMAP.md` (milestones, checks, loops) and this self-contained handoff |
+| M2.1/2.2/2.5 | 2026-11-30 | Adapter contract + `GHSites` registry; GovDeals moved to `src/sites/govdeals/` (git mv, history kept); core content script, popup, dashboard and background go through the adapter; manifest per-site parts generated (`tools/gen-manifest.js`, checked by `check.sh`). Same behaviour: 16 unit tests, load test, e2e background checks 8/8, popup fallback and set-time dry run pass |
 | M1.4 | 2026-11-30 | `bash tests/check.sh` runs every standing check. `tests/run.js` (Node, no install, tiny DOM in `tests/lib/minidom.js`) runs parser tests on `tests/fixtures/govdeals/`; `tests/load.py` loads the extension in Playwright Chromium. Fixtures are **synthetic** (live capture blocked by GovDeals bot protection) |
 | M1.2 | 2026-11-30 | Travel cost removed: true cost = bid + premium + tax. Panel shows a Distance row instead. `cleanSettings()` keeps only known keys, so old settings with `costPerMile`/`roundTrip` load and are dropped on next save (verified by `tests/load.py`). Distance display and filter kept |
 
@@ -159,10 +158,13 @@ Claimed: Claude (overnight run), 2026-11-30
 
 | File | What lives there |
 |---|---|
-| `manifest.json` | MV3 manifest. Content scripts: `pagehook.js` (MAIN world, document_start), then `cost.js` + `selectors.js` + `content.js` |
-| `src/content/selectors.js` | **Only file that knows GovDeals' layout.** `SEL`, `LABELS`, `parseWhen`, `parseListing`, `parseResults`, `findBidControls`, `findConfirm`, `readApi` |
-| `src/content/pagehook.js` | Forwards GovDeals' own bid-box and server-clock responses via `postMessage` (makes no requests) |
-| `src/content/content.js` | Listing panel (`renderPanel`), results badges/filters (`decorateResults`, `ensureToolbar`), `stageBid`/`placeBid`, `closeServer`/`closeLocal`/`getEnd`, `armSnipe`, SPA routing |
+| `manifest.json` | MV3 manifest. **Per-site parts generated** by `node tools/gen-manifest.js` from `src/sites/*/site.json`. Content scripts: site `pagehook.js` (MAIN world, document_start), then `cost.js` + `sites/registry.js` + site `adapter.js` + `content.js` |
+| `src/sites/adapter-contract.md` | What every site adapter exports. Read before touching a site |
+| `src/sites/registry.js` | `GHSites` (register/forUrl/byId/recordId/isListingUrl) and `GHParseUtil` (text, num, zipIn, byLabel, pageHas, isVisible) |
+| `src/sites/index.js` | Generated: the background worker's import list of adapters |
+| `src/sites/govdeals/adapter.js` | **Only file that knows GovDeals' layout** (was `src/content/selectors.js`). `SEL`, `LABELS`, `parseWhen`, `parseListing`, `parseResults`, `findBidControls`, `findConfirm`, `autoBidOn`, `readApi`, URL helpers; registers with `GHSites` |
+| `src/sites/govdeals/pagehook.js` | Forwards GovDeals' own bid-box and server-clock responses via `postMessage` (makes no requests) |
+| `src/content/content.js` | Site-neutral core content script (uses `GHSites.forUrl(location.href)`). Listing panel (`renderPanel`), results badges/filters (`decorateResults`, `ensureToolbar`), `stageBid`/`placeBid`, `closeServer`/`closeLocal`/`getEnd`, `armSnipe`, SPA routing |
 | `src/background.js` | `readPage` (hidden tab read), `refreshWatchlist`, `checkSearches`, `fireBid`, `armSnipe` + `snipe` port timing (`ARM_MS` 75 s, `STAGE_MS` 6 s), messages, `poll` alarm, notifications |
 | `src/popup/popup.js` | Schedule bids: loads close time (`getEnd`), lead dropdown (10–2 s or set time), `lastLead` |
 | `src/shared/cost.js` | `DEFAULT_SETTINGS`, `trueCost`, `milesBetween` (ZIP or "City, State" via zippopotam.us, cached, ×1.2 road factor), `listingKey` |

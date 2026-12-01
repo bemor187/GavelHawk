@@ -24,6 +24,12 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-11-30 — Under the hood: ready for more than one auction site
+**What's new:** GavelHawk's core no longer knows anything about GovDeals' pages. GovDeals is now a plug-in "site adapter", and adding a site means adding a folder. No visible change for users, which was the point.
+**How we got here:** Wrote an adapter contract, a site registry, moved every GovDeals selector and URL rule into `src/sites/govdeals/`, and made the manifest's site entries generate from a small per-site file. Then reran everything.
+**Interesting facts:** Same results before and after: 16 unit tests, the browser load test, all 8 background-alert checks and the timed-bid safety checks pass. Still GovDeals only; other sites are planned, not built.
+**Hook:** One extension, many auction sites. The groundwork is in.
+
 ## 2026-11-30 — Outbid and new-listing alerts proven (offline)
 **What's new:** The background checks now have an automated test: outbid alerts fire once and don't repeat, and a saved search alerts only on listings it hasn't seen.
 **How we got here:** Same offline stand-in site as the timed-bid tests; the test watches an item, saves a search, runs Check now twice and adds one new listing in between.

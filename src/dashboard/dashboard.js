@@ -73,7 +73,7 @@ $("searchList").addEventListener("click", async (e) => {
 });
 $("searchForm").onsubmit = async (e) => {
   e.preventDefault();
-  if (!/^https:\/\/www\.govdeals\.com\//.test($("sUrl").value)) return alert("Paste a GovDeals search URL");
+  if (!GHSites.forUrl($("sUrl").value.trim())) return alert("Paste a search URL from a supported site (" + GHSites.all().map((s) => s.name).join(", ") + ")");
   await send({ type: "saveSearch", search: { name: $("sName").value.trim(), url: $("sUrl").value.trim(), maxPrice: parseFloat($("sMax").value) || null } });
   e.target.reset();
 };
@@ -94,7 +94,7 @@ $("bidRows").addEventListener("click", async (e) => {
 $("bidForm").onsubmit = async (e) => {
   e.preventDefault();
   const url = $("bUrl").value.trim(), amount = parseFloat($("bAmt").value), when = new Date($("bWhen").value).getTime();
-  if (!/^https:\/\/www\.govdeals\.com\//.test(url)) return alert("Enter a GovDeals listing URL");
+  if (!GHSites.isListingUrl(url)) return alert("Enter a listing URL from a supported site");
   if (!(when > Date.now())) return alert("Pick a future time");
   const { watchlist = {} } = await chrome.storage.local.get("watchlist");
   const title = Object.values(watchlist).find((w) => w.url === url)?.title || "";

@@ -28,7 +28,7 @@ test("missing html/head/body are created", () => {
   assert.strictEqual(document.body.firstElementChild.tagName, "H1");
 });
 
-test("attribute selectors from selectors.js", () => {
+test("attribute selectors from the GovDeals adapter", () => {
   const { document } = parseHTML(
     '<div id="seller_information"><a href="https://maps.google.com/?q=1">Addr</a><a href="/x">no</a></div>' +
     '<p name="pAssetCurrentBid" title="275">a</p><p class="card-amount">b</p><p>c</p>' +
@@ -109,7 +109,7 @@ test("innerHTML set/get, classList, DOM edits", () => {
   assert.strictEqual(d.firstElementChild.tagName, "B");
 });
 
-test("selectors.js runs against minidom", () => {
+test("GovDeals adapter runs against minidom", () => {
   const { window, document } = parseHTML(
     '<html><head><title>T</title></head><body><h1 class="product-title">Truck</h1><span id="currentBid">$36.00 USD</span></body></html>',
     "https://www.govdeals.com/en/asset/123/456");
@@ -117,9 +117,11 @@ test("selectors.js runs against minidom", () => {
   globalThis.location = window.location;
   globalThis.window = window;
   globalThis.HTMLInputElement = window.HTMLInputElement;
-  const file = path.resolve(__dirname, "..", "..", "src", "content", "selectors.js");
-  require("vm").runInThisContext(fs.readFileSync(file, "utf8"));
-  const r = globalThis.GHParse.parseListing();
+  for (const f of [["sites", "registry.js"], ["sites", "govdeals", "adapter.js"]]) {
+    const file = path.resolve(__dirname, "..", "..", "src", ...f);
+    require("vm").runInThisContext(fs.readFileSync(file, "utf8"));
+  }
+  const r = globalThis.GHSites.byId("govdeals").parseListing();
   assert.strictEqual(r.title, "Truck");
   assert.strictEqual(r.price, 36);
   assert.strictEqual(r.url, "https://www.govdeals.com/en/asset/123/456");

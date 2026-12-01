@@ -44,10 +44,11 @@
     return d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}m` : `${m}m`;
   }
 
+  // Storage key of a listing: the site adapter's key (GovDeals: "<account>-<asset>"),
+  // else the URL without its query. Needs src/sites/registry.js + adapters loaded.
   function listingKey(url) {
-    // GovDeals asset URLs end in /asset/<account>/<asset>
-    const m = String(url).match(/asset\/(\d+)\/(\d+)/i);
-    return m ? `${m[1]}-${m[2]}` : String(url).split("?")[0];
+    const s = globalThis.GHSites && GHSites.forUrl(url);
+    return (s && s.listingKey(url)) || String(url).split("?")[0];
   }
 
   const STATES = { alabama: "al", alaska: "ak", arizona: "az", arkansas: "ar", california: "ca", colorado: "co",

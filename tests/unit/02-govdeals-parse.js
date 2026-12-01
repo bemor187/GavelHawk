@@ -1,5 +1,7 @@
 // GovDeals parsers against the fixtures in tests/fixtures/govdeals/.
-module.exports = ({ test, assert, loadPage, FIX }) => {
+module.exports = ({ test, assert, loadPage: load, FIX }) => {
+  // The adapter registered by src/sites/govdeals/adapter.js, as GHParse.
+  const loadPage = (f, u) => { const c = load(f, u); return { ...c, GHParse: c.GHSites.byId("govdeals") }; };
   const fs = require("fs"), path = require("path");
   const LISTING = "https://www.govdeals.com/en/asset/4321/1001";
 
@@ -72,6 +74,17 @@ module.exports = ({ test, assert, loadPage, FIX }) => {
     const { GHParse } = loadPage("govdeals/listing-signed-out.html", "https://www.govdeals.com/en/asset/4321/1002");
     const { input, button } = GHParse.findBidControls();
     assert.ok(!input && !button);
+  });
+
+  test("adapter URLs: matches, isListingUrl, listingKey, recordId", () => {
+    const { GHSites } = loadPage("govdeals/listing.html", LISTING);
+    const gd = GHSites.byId("govdeals");
+    assert.equal(gd.matches("https://www.govdeals.com/en/search?kWord=x"), true);
+    assert.equal(gd.matches("https://www.allsurplus.com/en/asset/1/2"), false);
+    assert.equal(gd.isListingUrl(LISTING), true);
+    assert.equal(gd.isListingUrl("https://www.govdeals.com/en/search"), false);
+    assert.equal(gd.listingKey(LISTING + "?ref=x"), "4321-1001");
+    assert.equal(GHSites.recordId(LISTING), "govdeals:4321-1001");
   });
 
   test("readApi: bid box and server clock", () => {

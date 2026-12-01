@@ -3,29 +3,59 @@
   "name": "GavelHawk",
   "version": "0.1.3",
   "description": "Spend less time on GovDeals: watchlist dashboard, saved-search alerts, true cost, outbid alerts, filters, notes and timed bids.",
-  "permissions": ["alarms", "storage", "tabs", "scripting", "notifications"],
+  "permissions": [
+    "alarms",
+    "storage",
+    "tabs",
+    "scripting",
+    "notifications"
+  ],
   "host_permissions": [
     "https://www.govdeals.com/*",
     "https://api.zippopotam.us/*"
   ],
-  "background": { "service_worker": "src/background.js", "type": "module" },
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
   "action": {
     "default_popup": "src/popup/popup.html",
-    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
-  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "options_page": "src/dashboard/dashboard.html",
   "content_scripts": [
     {
-      "matches": ["https://www.govdeals.com/*"],
-      "js": ["src/content/pagehook.js"],
+      "matches": [
+        "https://www.govdeals.com/*"
+      ],
+      "js": [
+        "src/sites/govdeals/pagehook.js"
+      ],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": ["https://www.govdeals.com/*"],
-      "js": ["src/shared/cost.js", "src/content/selectors.js", "src/content/content.js"],
-      "css": ["src/content/content.css"],
+      "matches": [
+        "https://www.govdeals.com/*"
+      ],
+      "js": [
+        "src/shared/cost.js",
+        "src/sites/registry.js",
+        "src/sites/govdeals/adapter.js",
+        "src/content/content.js"
+      ],
+      "css": [
+        "src/content/content.css"
+      ],
       "run_at": "document_idle"
     }
   ]

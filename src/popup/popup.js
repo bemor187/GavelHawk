@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const send = (m) => chrome.runtime.sendMessage(m);
-const isListingUrl = (u) => /^https:\/\/www\.govdeals\.com\/.*asset\/\d+\/\d+/i.test(u || "");
+const isListingUrl = (u) => GHSites.isListingUrl(u || "");
 const fmt = (ms) => new Date(ms).toLocaleString(undefined,
   { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
 
@@ -100,7 +100,7 @@ $("f").onsubmit = async (e) => {
   const url = $("url").value.trim();
   const amount = parseFloat($("amount").value);
   const lead = $("lead").value;
-  if (!/^https:\/\/www\.govdeals\.com\//.test(url)) return alert("Enter a GovDeals listing URL");
+  if (!isListingUrl(url)) return alert("Enter a listing URL from a supported site (" + GHSites.all().map((s) => s.name).join(", ") + ")");
   if (!(amount > 0)) return alert("Enter a bid amount");
   const title = $("f").dataset.title || "";
   if (lead === "custom") {

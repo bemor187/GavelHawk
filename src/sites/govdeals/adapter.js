@@ -1,10 +1,12 @@
-// Everything that depends on GovDeals' page layout lives here, so a site
-// redesign means editing one file.
+// GovDeals site adapter. Everything that depends on GovDeals' page layout or
+// URLs lives in this folder, so a site redesign means editing one place.
+// Contract: src/sites/adapter-contract.md.
 //
 // Each selector can be set to an exact CSS selector (right-click the element
 // on GovDeals -> Inspect -> copy its id/class). Left as null, GavelHawk falls
 // back to reading the page text by its labels ("Current Bid", "Location"...).
 (function () {
+  const { text, num, zipIn, isVisible, byLabel, pageHas } = GHParseUtil;
   // Verified against live govdeals.com on 2026-11-20 (logged out).
   const SEL = {
     // listing page (/en/asset/<account>/<asset>)
@@ -36,8 +38,6 @@
     pickupOnly: [/pick\s*-?\s*up\s*only/i, /no\s*shipping/i, /shipping\s+is\s+not\s+available/i]
   };
 
-  const text = (el) => (el ? el.innerText || el.textContent || "" : "").trim();
-  const num = (s) => { const m = String(s).replace(/,/g, "").match(/\$?\s*(\d+(\.\d+)?)/); return m ? +m[1] : null; };
   // GovDeals shows "21h50m(Nov 21, 2026 12:22 PM EST)": take the part in
   // parentheses and turn the zone name into an offset, so the time is right
   // whatever zone the user's computer is in.
@@ -53,35 +53,6 @@
     return isNaN(ms) ? null : ms;
   }
 
-  const zipIn = (s) => (String(s).match(/\b(\d{5})(?:-\d{4})?\b/) || [])[1] || null;
-
-  // Find the text that sits next to a label like "Current Bid".
-  function byLabel(patterns, root = document) {
-    const els = root.querySelectorAll("dt, th, label, span, div, p, strong, b, h3, h4, h5, li");
-    for (const pat of patterns) {           // patterns are in priority order
-      for (const el of els) {
-        const t = text(el);
-        if (t.length > 60 || !pat.test(t)) continue;
-        // Use the innermost element holding the label, not its wrappers.
-        if ([...el.children].some((c) => pat.test(text(c)))) continue;
-        const after = t.replace(new RegExp("^.*?" + pat.source + "\\s*:?", "i"), "").trim();
-        if (after) return after;
-        const sib = el.nextElementSibling;
-        if (sib && text(sib)) return text(sib);
-        const parentText = text(el.parentElement);
-        if (parentText.length < 200) {
-          const rest = parentText.replace(t, "").trim();
-          if (rest) return rest;
-        }
-      }
-    }
-    return null;
-  }
-
-  function pageHas(patterns) {
-    const body = document.body ? document.body.innerText : "";
-    return patterns.some((p) => p.test(body));
-  }
 
   function parseListing() {
     const q = (s) => (s ? document.querySelector(s) : null);
@@ -161,7 +132,6 @@
     return { input, button };
   }
 
-  const isVisible = (el) => !!(el && (el.offsetParent || el.getClientRects().length));
 
   // Only returns the confirm button once it is on screen: #btnAcceptbid sits
   // hidden in the bid box until Bid Now is clicked.
@@ -191,5 +161,23 @@
     return null;
   }
 
-  globalThis.GHParse = { SEL, readApi, parseWhen, parseListing, parseResults, findBidControls, findConfirm, num };
+  const autoBidOn = () => { const a = SEL.autoBid && document.querySelector(SEL.autoBid); return a ? a.checked : null; };
+
+  // ---------- URLs ----------
+  const HOST = /^https:\/\/(www\.)?govdeals\.com\//i;
+  const matches = (url) => HOST.test(String(url || ""));
+  // Asset pages end in /asset/<account>/<asset>
+  const isListingUrl = (url) => matches(url) && /\/asset\/\d+\/\d+/i.test(String(url));
+  function listingKey(url) {
+    const m = String(url).match(/asset\/(\d+)\/(\d+)/i);
+    return m ? `${m[1]}-${m[2]}` : null;
+  }
+
+  GHSites.register({
+    id: "govdeals", name: "GovDeals",
+    capabilities: { track: true, alerts: true, bid: true, snipe: true, account: false },
+    matches, isListingUrl, listingKey,
+    parseListing, parseResults, findBidControls, findConfirm, autoBidOn, readApi,
+    parseWhen, SEL   // GovDeals-only extras, used by tests
+  });
 })();

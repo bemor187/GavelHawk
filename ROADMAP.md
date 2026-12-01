@@ -76,8 +76,8 @@ All of these in one command: `bash tests/check.sh`.
 2. **Unit tests:** `node tests/run.js` passes (exists from M1.4; until then, skip).
 3. **Load test:** extension loads in Chrome with no service-worker or console errors
    (see "Test harness" in `HANDOFF.md`).
-4. **No layout knowledge outside adapters:** selectors live only in `src/content/selectors.js`
-   (until M2) or `src/sites/<site>/` (after M2).
+4. **No layout knowledge outside adapters:** selectors live only in `src/sites/<site>/`;
+   `node tools/gen-manifest.js --check` passes.
 5. **Settings stay editable:** no personal value (ZIP, radius, tax) hard-coded outside defaults.
 6. **No secrets or personal data** in commits or fixtures.
 
@@ -114,11 +114,11 @@ Make what exists work before adding more.
 ### M2: Multi-site core
 Turn the GovDeals extension into a platform with GovDeals as its first site. No user-visible change.
 
-- [ ] **M2.1 Adapter contract.** Define `src/sites/adapter-contract.md`. Each site adapter exports:
+- [x] **M2.1 Adapter contract.** (done 2026-11-30) Define `src/sites/adapter-contract.md`. Each site adapter exports:
   `id`, `name`, `matches(url)`, `parseListing()`, `parseResults()`, `findBidControls()`, `findConfirm()`,
   `readAccountPages()` (my bids / won / lost), `listingKey(url)`, optional `readApi()`, `capabilities`
   (`{track, alerts, bid, snipe}`).
-- [ ] **M2.2 Port GovDeals** into `src/sites/govdeals/` behind the contract. Core code calls adapters only.
+- [x] **M2.2 Port GovDeals** (done 2026-11-30) into `src/sites/govdeals/` behind the contract. Core code calls adapters only.
   Check: all M1 checks still pass; GovDeals behaves exactly as before.
 - [ ] **M2.3 Unified auction record + IndexedDB store** (`src/core/store.js`). Record fields:
   `id` (`<site>:<key>`), `site`, `url`, `title`, `category`, `location`, `price`, `currency`, `endsAt`,
@@ -127,7 +127,7 @@ Turn the GovDeals extension into a platform with GovDeals as its first site. No 
   Use IndexedDB (chrome.storage.local caps at 10 MB).
 - [ ] **M2.4 Migration** from the old `watchlist`/`notes`/`bids` keys into the store, run once on update.
   Check: a v0.2 export imported into v0.3 shows every item and note.
-- [ ] **M2.5 Manifest per-site matches.** Content scripts and host permissions generated from the adapter list.
+- [x] **M2.5 Manifest per-site matches.** (done 2026-11-30, `tools/gen-manifest.js`) Content scripts and host permissions generated from the adapter list.
 
 **Exit:** GovDeals runs entirely through the adapter; store holds all records; v0.3.0.
 

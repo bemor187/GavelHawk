@@ -35,7 +35,7 @@ Distances are estimated from ZIP codes (straight line × 1.2) using the free [Zi
 
 ## How it reads GovDeals
 
-GovDeals is a JavaScript app, so GavelHawk reads the rendered page. By default it finds values by their labels ("Current Bid", "Auction Close", "Location"). If GovDeals changes its layout, set exact CSS selectors in [`src/content/selectors.js`](src/content/selectors.js); it's the only file that knows about the page layout.
+GovDeals is a JavaScript app, so GavelHawk reads the rendered page. By default it finds values by their labels ("Current Bid", "Auction Close", "Location"). If GovDeals changes its layout, set exact CSS selectors in [`src/sites/govdeals/adapter.js`](src/sites/govdeals/adapter.js); it's the only file that knows about the page layout.
 
 Background checks open the listing or search in an inactive tab for a few seconds, read it, and close it.
 
@@ -56,7 +56,12 @@ icons/
 src/
   background.js        alarms, background checks, notifications, timed bids
   shared/cost.js       settings, true-cost math, ZIP distance
-  content/             runs on govdeals.com: panel, badges, filters, page parsing
+  content/             site-neutral page script: panel, badges, filters, bid clicks
+  sites/               one folder per auction site (adapter.js, pagehook.js, site.json)
+    adapter-contract.md  what a site adapter must provide
+    govdeals/            GovDeals: the only code that knows its page layout
+tools/gen-manifest.js  builds the per-site manifest entries from src/sites/*/site.json
+tests/                 bash tests/check.sh runs every check
   popup/               toolbar popup: quick bid scheduling
   dashboard/           full dashboard + settings
 ```
