@@ -75,7 +75,7 @@ Suspects, from reading the code (unconfirmed):
 Done when: dry runs at 5 s and 2 s fire within ±0.5 s from the popup UI on a live lot.
 
 ### M1.2 Remove the travel cost estimator
-Claimed: —
+Claimed: Claude (overnight run), 2026-11-30
 Owner decision 2026-11-30: not feasible, remove it. True cost becomes **bid + buyer's premium + sales tax**.
 - `src/shared/cost.js`: drop `costPerMile`, `roundTrip` from `DEFAULT_SETTINGS` and the `travel` part of `trueCost`.
 - `src/content/content.js`: remove the "Travel" row from the listing panel; badges show true cost and miles.
