@@ -119,8 +119,18 @@ check the notification. Needs M1.1 done first.
 
 ## Task queue (M3, lifecycle tracking)
 
-### M3.1–M3.5 statuses, bid capture, account pages (read only), settle after close, notification toggles
-Claimed: Claude (overnight run), 2026-11-30
+### M3.1–M3.5 statuses, bid capture, account pages (read only), settle after close, notification toggles: DONE 2026-11-30, awaiting owner review
+- `src/core/lifecycle.js`: `deriveStatus`/`settle`/`needsRefresh`. Without an account page, "won" means *high bidder at the
+  last check before close* (history says so); a reserve not met would show wrongly until the account page is read.
+- Bids recorded on the record (`myBids[]`): GavelHawk's own (set-time and snipe) and bids placed by hand (capture-phase click
+  on Accept Bid; GavelHawk's own clicks are skipped).
+- Account pages: popup shows "Read this page" (My bids / Won / Lost) on any GovDeals page that isn't a listing. **The GovDeals
+  account-page layout is UNVERIFIED** (no agent has seen it signed in); the reader is generic (asset links grouped into cards,
+  status words, "My bid" label). Owner: open My Bids, click Read this page, check the dashboard. If wrong, save the page
+  (DevTools → Copy outerHTML, strip personal info) to `tests/fixtures/govdeals/` and fix `readAccountPages` in the adapter.
+- `settle:<id>` alarm checks a bid-on auction 2 min after close. Settings has toggles for outbid / ending / won / lost.
+- Tests: 28 unit tests; `tests/e2e_checks.py` 17/17 (manual bid capture on the local fake page, settle to lost + notification,
+  account import). Not verified: a real closed auction on the live site (ROADMAP M3 check).
 
 ## Task queue (M2, multi-site core; started overnight 2026-11-30 while M1 waits on the owner)
 
@@ -155,6 +165,7 @@ watchlist and notes are all still there (Dashboard). The old data is kept in `ch
 | v0.1.3 | 2026-11-20 | Bid N seconds before close, exact close time from the site's own API responses; notifications fixed. Live dry runs fired 2.993 s (3 s lead) and 1.999 s (2 s lead) before close, but the owner reports it doesn't work for him (M1.1) |
 | docs | 2026-11-29 | `promotion.md`, support/funding section in README |
 | M0 | 2026-11-30 | `ROADMAP.md` (milestones, checks, loops) and this self-contained handoff |
+| M3.1–3.5 | 2026-11-30 | Lifecycle statuses with history, bid capture (GavelHawk + manual), account-page import (read only, layout unverified), settle check after close, notification toggles. e2e 17/17 offline |
 | M2.3/2.4 | 2026-11-30 | `src/core/store.js` (IndexedDB `gavelhawk`/`auctions`, indexes site/status/endsAt/keywords) holds one record per auction; `src/core/migrate.js` moves `watchlist`+`notes` into it once (originals kept in `legacyV02`). Content script reaches records via background messages (`getRecords`, `toggleWatch`, `setNote`, `setMyBid`). Backup format 3 (`records`); v0.2 backups still import. 21 unit tests, load test checks migration in real IndexedDB, e2e 12/12 |
 | M2.1/2.2/2.5 | 2026-11-30 | Adapter contract + `GHSites` registry; GovDeals moved to `src/sites/govdeals/` (git mv, history kept); core content script, popup, dashboard and background go through the adapter; manifest per-site parts generated (`tools/gen-manifest.js`, checked by `check.sh`). Same behaviour: 16 unit tests, load test, e2e background checks 8/8, popup fallback and set-time dry run pass |
 | M1.4 | 2026-11-30 | `bash tests/check.sh` runs every standing check. `tests/run.js` (Node, no install, tiny DOM in `tests/lib/minidom.js`) runs parser tests on `tests/fixtures/govdeals/`; `tests/load.py` loads the extension in Playwright Chromium. Fixtures are **synthetic** (live capture blocked by GovDeals bot protection) |

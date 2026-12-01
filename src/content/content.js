@@ -38,6 +38,10 @@
       return true;
     }
     if (msg.type === "getEnd") { getEnd().then(reply); return true; }
+    if (msg.type === "readAccount") {   // read only: the user's own My Bids / Won / Lost page
+      reply(site.readAccountPages ? { site: site.id, items: site.readAccountPages(msg.kind) } : { site: site.id, items: [], error: "not supported" });
+      return false;
+    }
     if (msg.type === "armSnipe") { reply({ ok: true }); armSnipe(msg); return false; }
   });
 
@@ -62,10 +66,22 @@
     const st = await stageBid(amount);
     if (st.error) return { ok: false, error: st.error };
     const autoBid = autoBidOn();
-    st.confirm.click();
+    ownClick(st.confirm);
     await sleep(2000);
     return { ok: true, confirmed: true, autoBid };
   }
+
+  // ---------- bids placed by hand (M3.2) ----------
+  // GavelHawk's own clicks are recorded by the background; skip them here.
+  let ownClicking = false;
+  function ownClick(el) { ownClicking = true; try { el.click(); } finally { ownClicking = false; } }
+  document.addEventListener("click", (e) => {
+    if (ownClicking || !site.isBidConfirm || !site.isBidConfirm(e.target) || !isListing()) return;
+    const amount = site.bidAmount && site.bidAmount();
+    if (!(amount > 0)) return;
+    const d = parseListing();
+    chrome.runtime.sendMessage({ type: "recordBid", item: d, amount, autoBid: autoBidOn() }).catch(() => {});
+  }, true);
 
   // ---------- exact close time ----------
   // pagehook.js forwards GovDeals' own bid-box and server-clock responses.
@@ -147,7 +163,7 @@
         } else {
           let confirm = findConfirm();
           if (!confirm) { const st = await stageBid(amount, 3000); confirm = st.confirm; if (!confirm) result = { ok: false, error: st.error }; }
-          if (confirm) { const autoBid = autoBidOn(); confirm.click(); result = { ok: true, autoBid }; }
+          if (confirm) { const autoBid = autoBidOn(); ownClick(confirm); result = { ok: true, autoBid }; }
         }
         const firedBeforeEndMs = endAt == null ? null : Math.round(endAt - t);
         clearInterval(iv);

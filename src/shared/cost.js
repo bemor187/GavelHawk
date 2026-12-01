@@ -9,7 +9,11 @@
     pollMinutes: 30,         // how often to check watchlist and searches
     hideTooFar: true,        // filter: hide listings past maxMiles
     hideOverMax: false,      // filter: hide listings past a search's max price
-    hidePickupOnly: false    // filter: hide "pickup only" listings
+    hidePickupOnly: false,   // filter: hide "pickup only" listings
+    notifyOutbid: true,      // notifications, each one can be turned off (M3.5)
+    notifyEnding: true,
+    notifyWon: true,
+    notifyLost: true
   };
 
   // Defaults filled in, and only known keys kept: settings saved by an older

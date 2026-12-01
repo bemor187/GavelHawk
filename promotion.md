@@ -24,6 +24,12 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-11-30 — Watching, bidding, winning, outbid, won, lost: tracked automatically
+**What's new:** Every auction now has a status that updates itself, with a dated history of each change. Bids GavelHawk places and bids you place by hand are both recorded. One extra check 2 minutes after an auction you bid on closes decides won or lost, and each notification type (outbid, ending, won, lost) can be switched off.
+**How we got here:** Status rules live in one small pure module with their own tests. Manual bids are caught by listening for the click on the site's final confirm button, skipping GavelHawk's own clicks so nothing is double-counted. Reading your account's My Bids / Won / Lost pages is a read-only button in the popup.
+**Interesting facts:** 17 of 17 offline end-to-end checks pass, including a closed lot settling to "lost" with its final price. Honest limits: the account-page reader is built on a guessed layout (GovDeals' signed-in pages haven't been seen yet), and "won" without the account page means "high bidder at the last check".
+**Hook:** Won it? Lost it? GavelHawk knows, and keeps the receipts.
+
 ## 2026-11-30 — Every auction gets one record, with room to grow
 **What's new:** Watched items and notes now live in one auction record each, in the browser's built-in database (IndexedDB) instead of a 10 MB settings store. Existing watchlists and notes move over automatically on update, and old backup files still import.
 **How we got here:** Defined one record shape for every site (price, close time, status, my max bid, bids, notes, tags, keywords, history), wrote a one-time migration that keeps the original data as a backup, and routed the on-page panel through the background worker because page scripts can't open the extension's database.

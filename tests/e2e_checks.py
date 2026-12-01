@@ -76,6 +76,38 @@ def main():
         pg.goto("https://www.govdeals.com" + SEARCH)
         pg.wait_for_function("() => [...document.querySelectorAll('.gh-badge')].some(b => b.textContent.includes('casters'))", timeout=20000)
         out["badges"] = pg.evaluate("() => [...document.querySelectorAll('.gh-badge')].map(b => b.textContent)")
+
+        # M3.2 manual bid capture. LOCAL FAKE PAGE ONLY (FakeSite): no real bid exists.
+        pg.goto("https://www.govdeals.com/en/asset/4321/1001")
+        pg.wait_for_selector("#gh-panel", timeout=20000)
+        pg.fill("#bid-box-input-bid-amount", "1300")
+        pg.click("#btnPostBid")
+        pg.click("#btnAcceptbid")
+        time.sleep(1.5)
+        out["manual_bid_record"] = harness.current_sw(ctx).evaluate("() => GHStore.get('govdeals:4321-1001')")
+
+        # M3.4 settle after close: bid on a lot that has closed, not high bidder -> lost.
+        closed = int(time.time() * 1000) - 60_000
+        site.add_lot("4321-1005", closed, price=777)
+        harness.current_sw(ctx).evaluate("""(e) => GHStore.put({ id: 'govdeals:4321-1005', site: 'govdeals', key: '4321-1005',
+            url: 'https://www.govdeals.com/en/asset/4321/1005', title: 'Closed lot', price: 500, myMaxBid: 600,
+            status: 'bidding', endsAt: e, watched: true, lastChecked: e - 600000 })""", closed)
+        before = len(notes())
+        dash.evaluate("() => chrome.runtime.sendMessage({ type: 'checkNow' })")
+        out["settled"] = harness.current_sw(ctx).evaluate("() => GHStore.get('govdeals:4321-1005')")
+        out["settle_notes"] = notes()[before:]
+
+        # M3.3 account page import (synthetic, unverified layout), as the popup does it.
+        site.pages["/en/account/bids"] = (harness.FIX / "govdeals/account-bids.html").read_text(encoding="utf-8")
+        pg.goto("https://www.govdeals.com/en/account/bids")
+        time.sleep(1.5)
+        out["acct"] = dash.evaluate("""async () => {
+            const [t] = await chrome.tabs.query({ url: 'https://www.govdeals.com/en/account/*' });
+            const r = await chrome.tabs.sendMessage(t.id, { type: 'readAccount', kind: 'bids' });
+            const res = await chrome.runtime.sendMessage({ type: 'importAccount', site: r.site, items: r.items });
+            const g = (id) => GHStore.get(id).then(x => x && x.status);
+            return { res, a: await g('govdeals:4321-1001'), b: await g('govdeals:4321-1003'), c: await g('govdeals:7777-2004') };
+        }""")
         pg.close()
         ctx.close(); site.close()
 
@@ -94,6 +126,14 @@ def main():
         "panel note saved on the record": (out.get("panel_record") or {}).get("notes") == "check the casters",
         "panel My bid saved": (out.get("panel_record") or {}).get("myMaxBid") == 25,
         "results badge shows star and note": any("★" in b and "casters" in b for b in out.get("badges", [])),
+        "manual bid recorded (source manual, 1300)": any(b.get("amount") == 1300 and b.get("source") == "manual"
+                                                         for b in (out.get("manual_bid_record") or {}).get("myBids", [])),
+        "closed lot settles to lost with final price": (out.get("settled") or {}).get("status") == "lost"
+            and (out.get("settled") or {}).get("finalPrice") == 777,
+        "lost notification sent": any(n["title"] == "Lost" for n in out.get("settle_notes", [])),
+        "status history recorded": any(h.get("to") == "lost" for h in (out.get("settled") or {}).get("history", [])),
+        "account page import sets statuses": (out.get("acct") or {}).get("res", {}).get("imported") == 3
+            and [out["acct"].get(k) for k in "abc"] == ["winning", "outbid", "bidding"],
     }
     for k, v in checks.items():
         print(("PASS " if v else "FAIL ") + k)

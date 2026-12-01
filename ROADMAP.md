@@ -134,14 +134,15 @@ Turn the GovDeals extension into a platform with GovDeals as its first site. No 
 ### M3: Auction lifecycle tracking
 Every auction you touch gets a status, kept up to date automatically.
 
-- [ ] **M3.1 Statuses:** `watching` → `bidding` → `winning` / `outbid` → `won` / `lost` / `ended` (watched, never bid).
+- [x] **M3.1 Statuses:** `watching` → `bidding` → `winning` / `outbid` → `won` / `lost` / `ended` (watched, never bid).
   Status changes append to `history[]`.
-- [ ] **M3.2 Capture bids** GavelHawk places and bids the user places by hand on a listing page.
-- [ ] **M3.3 Read the site's account pages** (GovDeals "My Bids", won/lost items) to set `won`/`lost`
+- [x] **M3.2 Capture bids** GavelHawk places and bids the user places by hand on a listing page.
+- [x] **M3.3 Read the site's account pages** (GovDeals "My Bids", won/lost items) to set `won`/`lost`
   and `finalPrice`, including auctions not added through GavelHawk.
-- [ ] **M3.4 Background refresh** of open auctions; final check after close to settle won/lost.
-- [ ] **M3.5 Notifications** for outbid, won, lost (each one toggleable in Settings).
+- [x] **M3.4 Background refresh** of open auctions; final check after close to settle won/lost.
+- [x] **M3.5 Notifications** for outbid, won, lost (each one toggleable in Settings).
 Check: on a real closed auction the owner bid on, the status and final price match the site.
+(2026-11-30: all five built and passing offline; account-page layout unverified; live check is the owner's.)
 
 **Exit:** a won and a lost auction both recorded correctly from live data; v0.4.0.
 

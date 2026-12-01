@@ -45,6 +45,19 @@
     <button id="submit" type="submit">Schedule bid</button>
   </form>
   <ul id="list"></ul>
+  <div id="acct" class="hidden">
+    <hr>
+    <div class="ends">On your account's bids page? Read it into GavelHawk (read only, nothing is clicked):</div>
+    <div class="row">
+      <select id="acctKind" title="Which page is this?">
+        <option value="bids">My bids (open)</option>
+        <option value="won">Won</option>
+        <option value="lost">Lost</option>
+      </select>
+      <button id="acctRead" class="secondary">Read this page</button>
+    </div>
+    <div id="acctMsg" class="ends"></div>
+  </div>
   <div id="last" class="ends"></div>
   <hr>
   <div class="row">

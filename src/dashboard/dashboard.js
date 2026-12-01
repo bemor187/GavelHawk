@@ -19,10 +19,10 @@ async function renderWatchlist() {
   const rows = (await GHStore.all()).filter((r) => r.watched).sort((a, b) => (a.endsAt || 9e15) - (b.endsAt || 9e15));
   $("watchRows").innerHTML = rows.length ? rows.map((it) => {
     const c = trueCost(it.price || 0, s);
-    const out = it.myMaxBid && it.price > it.myMaxBid && !it.highBidder;
-    const status = it.endsAt && it.endsAt < Date.now() ? "Ended"
-      : it.highBidder ? '<span class="status-win">High bidder</span>'
-      : out ? '<span class="status-out">Outbid</span>' : "—";
+    // Status comes from the lifecycle rules (src/core/lifecycle.js), kept on the record.
+    const label = { watching: "Watching", bidding: "Bidding", winning: "Winning", outbid: "Outbid", won: "Won", lost: "Lost", ended: "Ended" }[it.status] || "—";
+    const cls = { winning: "status-win", won: "status-win", outbid: "status-out", lost: "status-out" }[it.status];
+    const status = cls ? `<span class="${cls}">${label}</span>` : label;
     return `<tr data-key="${esc(it.id)}">
       <td><a href="${esc(it.url)}" target="_blank">${esc(it.title || it.url)}</a><div class="hint">${esc(it.location || "")} · checked ${ago(it.lastChecked)}</div></td>
       <td class="num">${money(it.price)}</td>

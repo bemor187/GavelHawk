@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- SYNTHETIC and UNVERIFIED fixture. No agent has seen GovDeals' signed-in
+     "My Bids" page yet; this is a guess built from the verified results-card
+     markup, used to test the generic account reader. Replace with a real saved
+     page (personal info stripped) and adjust the adapter when one is available. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>My Bids | GovDeals</title></head>
+<body>
+<app-root>
+  <h1>My Bids</h1>
+  <div class="results-grid">
+    <div class="card-search">
+      <a class="link-click" href="/en/asset/4321/1001" title="2015 Ford F-250 Super Duty">2015 Ford F-250...</a>
+      <p class="card-amount">USD 2,100.00</p>
+      <p><span>My Max Bid:</span> <span>$2,500.00</span></p>
+      <p class="status">You are the high bidder</p>
+      <app-ux-timer>1d 2h(Dec 02, 2026 3:00 PM EST)</app-ux-timer>
+    </div>
+    <div class="card-search">
+      <a class="link-click" href="/en/asset/4321/1003" title="Pallet of Office Chairs">Pallet of Office Chairs</a>
+      <p class="card-amount">USD 310.00</p>
+      <p><span>My Bid:</span> <span>$250.00</span></p>
+      <p class="status">Outbid</p>
+      <app-ux-timer>3h(Dec 01, 2026 1:30 PM EST)</app-ux-timer>
+    </div>
+    <div class="card-search">
+      <a class="link-click" href="/en/asset/7777/2004" title="Generator 5kW">Generator 5kW</a>
+      <p class="card-amount">USD 400.00</p>
+      <p><span>My Bid:</span> <span>$400.00</span></p>
+      <app-ux-timer>2d(Dec 03, 2026 9:00 AM EST)</app-ux-timer>
+    </div>
+  </div>
+</app-root>
+</body>
+</html>

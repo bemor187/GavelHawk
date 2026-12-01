@@ -100,4 +100,24 @@ module.exports = ({ test, assert, loadPage: load, FIX }) => {
     assert.equal(GHParse.readApi("https://maestro.lqdt1.com/other", box), null);
     assert.equal(GHParse.readApi("https://maestro.lqdt1.com/bids/bidbox/GD/1/2", "not json"), null);
   });
+  test("readAccountPages: My Bids page (synthetic, unverified layout)", () => {
+    const { GHParse } = loadPage("govdeals/account-bids.html", "https://www.govdeals.com/en/account/bids");
+    const items = Array.from(GHParse.readAccountPages("bids"), (x) => ({ ...x }));
+    assert.deepEqual(items.map((i) => [i.key, i.status, i.myBid]), [
+      ["4321-1001", "winning", 2500], ["4321-1003", "outbid", 250], ["7777-2004", "bidding", 400]]);
+    assert.equal(items[0].title, "2015 Ford F-250 Super Duty");
+    assert.equal(items[0].finalPrice, null);
+    assert.equal(items[0].endsAt, Date.UTC(2026, 11, 2, 20, 0));
+    const won = Array.from(GHParse.readAccountPages("won"), (x) => ({ ...x }));
+    assert.ok(won.every((i) => i.status === "won"));
+    assert.equal(won[0].finalPrice, 2100);
+  });
+
+  test("isBidConfirm / bidAmount: manual bid detection", () => {
+    const { GHParse, document } = loadPage("govdeals/listing.html", LISTING);
+    assert.equal(GHParse.isBidConfirm(document.getElementById("btnAcceptbid")), true);
+    assert.equal(GHParse.isBidConfirm(document.getElementById("btnPostBid")), false);
+    document.getElementById("bid-box-input-bid-amount").value = "1,300";
+    assert.equal(GHParse.bidAmount(), 1300);
+  });
 };

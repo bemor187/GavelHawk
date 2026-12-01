@@ -76,6 +76,19 @@ async function loadEnd(url, tabId) {
 }
 
 chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => {
+  // A supported site but not a listing: offer to read it as an account page (M3.3).
+  if (t?.url && GHSites.forUrl(t.url) && !isListingUrl(t.url)) {
+    $("acct").classList.remove("hidden");
+    $("acctRead").onclick = async () => {
+      $("acctMsg").textContent = "Reading…";
+      let r = null;
+      try { r = await chrome.tabs.sendMessage(t.id, { type: "readAccount", kind: $("acctKind").value }); } catch {}
+      if (!r) { $("acctMsg").textContent = "Couldn't read the page. Refresh it and try again."; return; }
+      if (!r.items.length) { $("acctMsg").textContent = "No auctions found on this page."; return; }
+      const res = await send({ type: "importAccount", site: r.site, items: r.items });
+      $("acctMsg").textContent = `Read ${res.imported} auction${res.imported === 1 ? "" : "s"} into your dashboard.`;
+    };
+  }
   if (t?.url && isListingUrl(t.url)) {
     $("url").value = t.url;
     $("f").dataset.title = t.title || "";

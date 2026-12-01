@@ -35,7 +35,12 @@
     endsAt: [/auction\s*clos\w*/i, /closing\s*date/i, /end\s*date/i, /\bends\b/i],
     location: [/(item\s*|pickup\s*)?location/i],
     highBidder: [/you\s*are\s*(the\s*)?(current\s*)?high(est)?\s*bidder/i, /you('|’)re\s*winning/i],
-    pickupOnly: [/pick\s*-?\s*up\s*only/i, /no\s*shipping/i, /shipping\s+is\s+not\s+available/i]
+    pickupOnly: [/pick\s*-?\s*up\s*only/i, /no\s*shipping/i, /shipping\s+is\s+not\s+available/i],
+    // Account pages (My Bids / Won / Lost). UNVERIFIED: GovDeals' signed-in
+    // account pages haven't been seen by an agent yet; these are best guesses.
+    acctWinning: [/\bwinning\b/i, /high(est)?\s*bidder/i],
+    acctOutbid: [/\boutbid\b/i, /not\s+(the\s+)?high(est)?\s*bidder/i],
+    myBid: [/my\s*(max(imum)?\s*)?bid/i, /your\s*(max(imum)?\s*)?bid/i]
   };
 
   // GovDeals shows "21h50m(Nov 21, 2026 12:22 PM EST)": take the part in
@@ -161,6 +166,41 @@
     return null;
   }
 
+  // ---------- bids placed by hand (M3.2) ----------
+  // True when a click lands on the final "Accept Bid" button.
+  const isBidConfirm = (el) => !!(el && el.closest && SEL.confirmButton && el.closest(SEL.confirmButton));
+  const bidAmount = () => { const i = SEL.bidInput && document.querySelector(SEL.bidInput); return i ? num(i.value) : null; };
+
+  // ---------- account pages, read only (M3.3) ----------
+  // kind: "bids" (open bids), "won" or "lost": the user says which page this is.
+  // UNVERIFIED layout: reads every asset link grouped into its card, like results.
+  function readAccountPages(kind = "bids") {
+    const out = [], seen = new Set();
+    for (const a of document.querySelectorAll('a[href*="/asset/"]')) {
+      if (SEL.resultExclude && a.closest(SEL.resultExclude)) continue;
+      const url = a.href.split("#")[0], key = listingKey(url);
+      if (!key || seen.has(key)) continue;
+      const card = (SEL.resultCard && a.closest(SEL.resultCard)) || climbToCard(a);
+      if (!card) continue;
+      seen.add(key);
+      const t = text(card);
+      const amounts = (t.match(/(\$|USD)\s?[\d,]+(\.\d+)?/g) || []).map((x) => num(x.replace(/USD/, "")));
+      const status = kind === "won" ? "won" : kind === "lost" ? "lost"
+        : LABELS.acctOutbid.some((p) => p.test(t)) ? "outbid"
+        : LABELS.acctWinning.some((p) => p.test(t)) ? "winning" : "bidding";
+      const mine = byLabel(LABELS.myBid, card);
+      out.push({
+        url, key,
+        title: ((a.getAttribute("title") || text(a)) || text(card.querySelector("h2,h3,h4,h5"))).slice(0, 140),
+        status,
+        myBid: mine ? num(mine) : null,
+        finalPrice: kind === "bids" ? null : (amounts[0] ?? null),
+        endsAt: parseWhen(text(card.querySelector(SEL.resultEndsAt)))
+      });
+    }
+    return out;
+  }
+
   const autoBidOn = () => { const a = SEL.autoBid && document.querySelector(SEL.autoBid); return a ? a.checked : null; };
 
   // ---------- URLs ----------
@@ -175,9 +215,10 @@
 
   GHSites.register({
     id: "govdeals", name: "GovDeals",
-    capabilities: { track: true, alerts: true, bid: true, snipe: true, account: false },
+    capabilities: { track: true, alerts: true, bid: true, snipe: true, account: "unverified" },
     matches, isListingUrl, listingKey,
     parseListing, parseResults, findBidControls, findConfirm, autoBidOn, readApi,
+    isBidConfirm, bidAmount, readAccountPages,
     parseWhen, SEL   // GovDeals-only extras, used by tests
   });
 })();
