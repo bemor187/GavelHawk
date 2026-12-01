@@ -59,10 +59,42 @@ def main():
                 if saved.get("maxMiles") != 50:
                     errors.append(f"settings: maxMiles lost on save ({saved.get('maxMiles')!r})")
             page.close()
+        # M2.4: legacy watchlist/notes keys migrate into IndexedDB records.
+        sw = ctx.service_workers[-1]
+        res = sw.evaluate("""async () => {
+            await chrome.storage.local.set({ storeVersion: 0,
+              watchlist: { '4321-1001': { key: '4321-1001', url: 'https://www.govdeals.com/en/asset/4321/1001',
+                title: 'Legacy truck', price: 50, myBid: 40, endsAt: Date.now() + 86400000 } },
+              notes: { '4321-1001': { text: 'legacy note', title: 'Legacy truck', url: 'https://www.govdeals.com/en/asset/4321/1001', updated: 1 },
+                       '9-9': { text: 'note only', title: 'Boat', url: 'https://www.govdeals.com/en/asset/9/9', updated: 2 } } });
+            const r = await GHMigrate.run();
+            const again = await GHMigrate.run();
+            const left = await chrome.storage.local.get(['watchlist', 'notes', 'legacyV02', 'storeVersion']);
+            return { r, again, truck: await GHStore.get('govdeals:4321-1001'), boat: await GHStore.get('govdeals:9-9'),
+                     count: await GHStore.count(), left: Object.keys(left), storeVersion: left.storeVersion };
+        }""")
+        if res["r"].get("migrated") != 2: errors.append(f"migration: expected 2 records, got {res['r']}")
+        if not res["again"].get("skipped"): errors.append("migration ran twice")
+        t = res["truck"] or {}
+        if t.get("myMaxBid") != 40 or t.get("notes") != "legacy note" or not t.get("watched"):
+            errors.append(f"migration: truck record wrong: {t}")
+        if (res["boat"] or {}).get("watched") is not False: errors.append("migration: note-only record should not be watched")
+        if "watchlist" in res["left"] or "notes" in res["left"] or "legacyV02" not in res["left"]:
+            errors.append(f"migration: legacy keys not moved to legacyV02: {res['left']}")
+        page = ctx.new_page(); watch(page, "dashboard-after-migration")
+        page.goto(f"chrome-extension://{ext}/src/dashboard/dashboard.html#watchlist")
+        page.wait_for_timeout(1000)
+        if "Legacy truck" not in page.text_content("#watchRows"): errors.append("dashboard: migrated item not listed")
+        page.goto(f"chrome-extension://{ext}/src/dashboard/dashboard.html#notes")
+        page.wait_for_timeout(500)
+        notes_html = page.evaluate("() => [...document.querySelectorAll('#noteList textarea')].map(t => t.value).join('|')")
+        if "legacy note" not in notes_html or "note only" not in notes_html:
+            errors.append(f"dashboard: notes tab missing migrated notes ({notes_html!r})")
+        page.close()
         ctx.close()
     if errors:
         print("LOAD TEST FAILED"); [print(" -", e) for e in errors]; sys.exit(1)
-    print("load test: OK (service worker, dashboard, popup clean; old settings load and clean)")
+    print("load test: OK (service worker, dashboard, popup clean; old settings clean; legacy data migrates to IndexedDB)")
 
 if __name__ == "__main__":
     main()

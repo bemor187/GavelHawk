@@ -118,10 +118,11 @@ check the notification. Needs M1.1 done first.
 
 ### M2.1 Adapter contract + site registry: DONE 2026-11-30
 ### M2.2 Port GovDeals into `src/sites/govdeals/` (+ M2.5 manifest generator): DONE 2026-11-30
-### M2.3 IndexedDB auction store (`src/core/store.js`)
-Claimed: Claude (overnight run), 2026-11-30
-### M2.4 Migration of `watchlist`/`notes` into the store; core reads/writes records
-Claimed: Claude (overnight run), 2026-11-30
+### M2.3 IndexedDB auction store (`src/core/store.js`): DONE 2026-11-30
+### M2.4 Migration of `watchlist`/`notes` into the store; core reads/writes records: DONE 2026-11-30
+
+**M2 is code-complete: awaiting owner review.** Owner check: load the new version over your current install and confirm the
+watchlist and notes are all still there (Dashboard). The old data is kept in `chrome.storage.local.legacyV02` as a backup.
 
 
 ---
@@ -146,6 +147,7 @@ Claimed: Claude (overnight run), 2026-11-30
 | v0.1.3 | 2026-11-20 | Bid N seconds before close, exact close time from the site's own API responses; notifications fixed. Live dry runs fired 2.993 s (3 s lead) and 1.999 s (2 s lead) before close, but the owner reports it doesn't work for him (M1.1) |
 | docs | 2026-11-29 | `promotion.md`, support/funding section in README |
 | M0 | 2026-11-30 | `ROADMAP.md` (milestones, checks, loops) and this self-contained handoff |
+| M2.3/2.4 | 2026-11-30 | `src/core/store.js` (IndexedDB `gavelhawk`/`auctions`, indexes site/status/endsAt/keywords) holds one record per auction; `src/core/migrate.js` moves `watchlist`+`notes` into it once (originals kept in `legacyV02`). Content script reaches records via background messages (`getRecords`, `toggleWatch`, `setNote`, `setMyBid`). Backup format 3 (`records`); v0.2 backups still import. 21 unit tests, load test checks migration in real IndexedDB, e2e 12/12 |
 | M2.1/2.2/2.5 | 2026-11-30 | Adapter contract + `GHSites` registry; GovDeals moved to `src/sites/govdeals/` (git mv, history kept); core content script, popup, dashboard and background go through the adapter; manifest per-site parts generated (`tools/gen-manifest.js`, checked by `check.sh`). Same behaviour: 16 unit tests, load test, e2e background checks 8/8, popup fallback and set-time dry run pass |
 | M1.4 | 2026-11-30 | `bash tests/check.sh` runs every standing check. `tests/run.js` (Node, no install, tiny DOM in `tests/lib/minidom.js`) runs parser tests on `tests/fixtures/govdeals/`; `tests/load.py` loads the extension in Playwright Chromium. Fixtures are **synthetic** (live capture blocked by GovDeals bot protection) |
 | M1.2 | 2026-11-30 | Travel cost removed: true cost = bid + premium + tax. Panel shows a Distance row instead. `cleanSettings()` keeps only known keys, so old settings with `costPerMile`/`roundTrip` load and are dropped on next save (verified by `tests/load.py`). Distance display and filter kept |
@@ -186,12 +188,19 @@ Site API seen in traffic (read only): `maestro.lqdt1.com/bids/bidbox/GD/<account
 (`assetAuctionEndDateUTC` to the second, `autoExtensionCount`), `maestro.lqdt1.com/buyers/servertimestamp`.
 Auctions auto-extend near close; the timer code follows extensions.
 
-### Storage (`chrome.storage.local`)
+### Storage
 
-`settings`, `watchlist{key}`, `searches{id}`, `notes{key}`, `bids{bid-*}` (snipes add `leadSec`, `endsAt`,
-`armed`, optional `dryRun`), `lastBidResult`, `lastLead`, `zipCache` (keyed by ZIP or `st/city`).
-`listingKey` = `<account>-<asset>` from `/asset/<account>/<asset>`. Worker tab ids: `chrome.storage.session.workerTabs`
-(content.js skips its UI there). M2 moves records into IndexedDB with a one-time migration.
+**IndexedDB** `gavelhawk` → object store `auctions` (`src/core/store.js`, `GHStore`): one record per auction, id
+`<site>:<listingKey>` (e.g. `govdeals:4321-1001`). Fields: `id site key url title category location zip price currency
+endsAt premiumPct miles highBidder pickupOnly status watched myMaxBid myBids[] finalPrice notes notesUpdated tags[]
+keywords[] hidden firstSeen lastChecked history[] alerts{outbidAt,ending}`. `GHStore.update(id, fn)` is the safe
+read-modify-write. Every write bumps `chrome.storage.local.storeRev`, so pages re-render from `storage.onChanged`.
+Content scripts can't open the extension's IndexedDB: they message the background.
+
+**`chrome.storage.local`**: `settings`, `searches{id}`, `bids{bid-*}` (scheduled-bid queue; snipes add `leadSec`,
+`endsAt`, `armed`, optional `dryRun`), `lastBidResult` (with `detail`), `lastLead`, `zipCache`, `storeRev`,
+`storeVersion` (1 = migrated), `legacyV02` (pre-M2 watchlist/notes backup; safe to delete in a later version).
+Worker tab ids: `chrome.storage.session.workerTabs`.
 
 ### Test harness (M1.4)
 

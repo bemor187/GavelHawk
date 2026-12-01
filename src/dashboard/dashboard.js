@@ -16,38 +16,35 @@ window.addEventListener("hashchange", showTab);
 // ---------- watchlist ----------
 async function renderWatchlist() {
   const s = await getSettings();
-  const { watchlist = {} } = await chrome.storage.local.get("watchlist");
-  const rows = Object.values(watchlist).sort((a, b) => (a.endsAt || 9e15) - (b.endsAt || 9e15));
+  const rows = (await GHStore.all()).filter((r) => r.watched).sort((a, b) => (a.endsAt || 9e15) - (b.endsAt || 9e15));
   $("watchRows").innerHTML = rows.length ? rows.map((it) => {
     const c = trueCost(it.price || 0, s);
-    const out = it.myBid && it.price > it.myBid && !it.highBidder;
+    const out = it.myMaxBid && it.price > it.myMaxBid && !it.highBidder;
     const status = it.endsAt && it.endsAt < Date.now() ? "Ended"
       : it.highBidder ? '<span class="status-win">High bidder</span>'
       : out ? '<span class="status-out">Outbid</span>' : "—";
-    return `<tr data-key="${esc(it.key)}">
+    return `<tr data-key="${esc(it.id)}">
       <td><a href="${esc(it.url)}" target="_blank">${esc(it.title || it.url)}</a><div class="hint">${esc(it.location || "")} · checked ${ago(it.lastChecked)}</div></td>
       <td class="num">${money(it.price)}</td>
       <td class="num"><b>${money(c.total)}</b></td>
       <td class="num ${it.miles > s.maxMiles ? "far" : ""}">${it.miles ?? "—"}</td>
       <td class="num">${timeLeft(it.endsAt)}</td>
-      <td><input type="number" class="mybid" value="${it.myBid ?? ""}" placeholder="$"></td>
+      <td><input type="number" class="mybid" value="${it.myMaxBid ?? ""}" placeholder="$"></td>
       <td>${status}</td>
       <td><button class="danger small rm">Remove</button></td></tr>`;
   }).join("") : `<tr><td colspan="8" class="empty">Nothing watched yet.</td></tr>`;
 }
 $("watchRows").addEventListener("click", async (e) => {
   if (!e.target.classList.contains("rm")) return;
-  const key = e.target.closest("tr").dataset.key;
-  const { watchlist = {} } = await chrome.storage.local.get("watchlist");
-  delete watchlist[key];
-  await chrome.storage.local.set({ watchlist });
+  const id = e.target.closest("tr").dataset.key;
+  // Keep the record if it carries a note or bids; otherwise drop it.
+  await GHStore.update(id, (r) => (r && (r.notes || r.myBids.length) ? { ...r, watched: false } : null));
 });
 $("watchRows").addEventListener("change", async (e) => {
   if (!e.target.classList.contains("mybid")) return;
-  const key = e.target.closest("tr").dataset.key;
-  const { watchlist = {} } = await chrome.storage.local.get("watchlist");
-  if (watchlist[key]) { watchlist[key].myBid = parseFloat(e.target.value) || null; delete watchlist[key].alertedOutbidAt; }
-  await chrome.storage.local.set({ watchlist });
+  const id = e.target.closest("tr").dataset.key;
+  const v = parseFloat(e.target.value) || null;
+  await GHStore.update(id, (r) => (r ? { ...r, myMaxBid: v, alerts: { ...r.alerts, outbidAt: undefined } } : undefined));
 });
 
 // ---------- saved searches ----------
@@ -96,37 +93,34 @@ $("bidForm").onsubmit = async (e) => {
   const url = $("bUrl").value.trim(), amount = parseFloat($("bAmt").value), when = new Date($("bWhen").value).getTime();
   if (!GHSites.isListingUrl(url)) return alert("Enter a listing URL from a supported site");
   if (!(when > Date.now())) return alert("Pick a future time");
-  const { watchlist = {} } = await chrome.storage.local.get("watchlist");
-  const title = Object.values(watchlist).find((w) => w.url === url)?.title || "";
+  const rid = GHSites.recordId(url);
+  const title = (rid && (await GHStore.get(rid))?.title) || "";
   await send({ type: "scheduleBid", url, amount, when, title });
   e.target.reset();
 };
 
 // ---------- notes ----------
 async function renderNotes() {
-  const { notes = {} } = await chrome.storage.local.get("notes");
-  const list = Object.entries(notes).sort((a, b) => b[1].updated - a[1].updated);
-  $("noteList").innerHTML = list.length ? list.map(([k, n]) => `
-    <div class="card" data-key="${esc(k)}">
+  const list = (await GHStore.all()).filter((r) => r.notes).sort((a, b) => (b.notesUpdated || 0) - (a.notesUpdated || 0));
+  $("noteList").innerHTML = list.length ? list.map((n) => `
+    <div class="card" data-key="${esc(n.id)}">
       <a href="${esc(n.url)}" target="_blank"><b>${esc(n.title || n.url)}</b></a>
-      <textarea class="note" rows="3">${esc(n.text)}</textarea>
-      <div class="row"><span class="meta">Edited ${new Date(n.updated).toLocaleDateString()}</span>
+      <textarea class="note" rows="3">${esc(n.notes)}</textarea>
+      <div class="row"><span class="meta">Edited ${n.notesUpdated ? new Date(n.notesUpdated).toLocaleDateString() : "—"}</span>
       <button class="danger small rm">Delete</button></div>
     </div>`).join("") : `<div class="empty">No notes yet.</div>`;
 }
 $("noteList").addEventListener("change", async (e) => {
   if (!e.target.classList.contains("note")) return;
-  const k = e.target.closest(".card").dataset.key;
-  const { notes = {} } = await chrome.storage.local.get("notes");
-  notes[k] = { ...notes[k], text: e.target.value, updated: Date.now() };
-  await chrome.storage.local.set({ notes });
+  const id = e.target.closest(".card").dataset.key;
+  const text = e.target.value;
+  await GHStore.update(id, (r) => (r ? { ...r, notes: text, notesUpdated: Date.now() } : undefined));
 });
 $("noteList").addEventListener("click", async (e) => {
   if (!e.target.classList.contains("rm")) return;
-  const k = e.target.closest(".card").dataset.key;
-  const { notes = {} } = await chrome.storage.local.get("notes");
-  delete notes[k];
-  await chrome.storage.local.set({ notes });
+  const id = e.target.closest(".card").dataset.key;
+  // Drop the note; drop the whole record if nothing else is kept on it.
+  await GHStore.update(id, (r) => (!r ? undefined : r.watched || r.myBids.length ? { ...r, notes: "", notesUpdated: Date.now() } : null));
 });
 
 // ---------- settings ----------
@@ -147,27 +141,36 @@ $("settingsForm").onsubmit = async (e) => {
   }
   if (next.homeZip !== cur.homeZip) {
     // Distances are relative to home, so clear them to be recalculated.
-    const { watchlist = {} } = await chrome.storage.local.get("watchlist");
-    Object.values(watchlist).forEach((w) => (w.miles = null));
-    await chrome.storage.local.set({ watchlist });
+    const recs = await GHStore.all();
+    await GHStore.putMany(recs.map((r) => ({ ...r, miles: null })));
   }
   await chrome.storage.local.set({ settings: next });
   $("saved").textContent = "Saved ✓";
   setTimeout(() => ($("saved").textContent = ""), 2000);
 };
 
+// Backup format 3 (v0.3+): records replace the old watchlist/notes keys.
 $("export").onclick = async () => {
-  const { settings, watchlist, searches, notes, bids } = await chrome.storage.local.get(null);
-  const blob = new Blob([JSON.stringify({ settings, watchlist, searches, notes, bids }, null, 2)], { type: "application/json" });
+  const { settings, searches, bids } = await chrome.storage.local.get(["settings", "searches", "bids"]);
+  const records = await GHStore.all();
+  const blob = new Blob([JSON.stringify({ format: "gavelhawk", version: 3, exported: new Date().toISOString(),
+    settings, searches, bids, records }, null, 2)], { type: "application/json" });
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "gavelhawk-backup.json" });
   a.click();
 };
 $("import").onchange = async (e) => {
   try {
     const data = JSON.parse(await e.target.files[0].text());
-    const keep = ["settings", "watchlist", "searches", "notes"];
+    if (!data || typeof data !== "object" || !(data.records || data.watchlist || data.notes || data.settings)) throw 0;
+    const keep = ["settings", "searches"];
     await chrome.storage.local.set(Object.fromEntries(keep.filter((k) => data[k]).map((k) => [k, data[k]])));
-    alert("Imported. Scheduled bids aren't imported; set those again.");
+    // v0.3+ backups carry records; v0.1/v0.2 backups carry watchlist + notes.
+    const incoming = Array.isArray(data.records) ? data.records : GHMigrate.fromLegacy(data);
+    const valid = incoming.filter((r) => r && typeof r.id === "string" && r.id.includes(":"));
+    const merged = [];
+    for (const r of valid) merged.push({ ...((await GHStore.get(r.id)) || {}), ...r });
+    if (merged.length) await GHStore.putMany(merged);
+    alert(`Imported ${merged.length} auction${merged.length === 1 ? "" : "s"}. Scheduled bids aren't imported; set those again.`);
     loadSettings();
   } catch { alert("That file isn't a GavelHawk backup."); }
 };
@@ -181,10 +184,10 @@ $("checkNow").onclick = async (e) => {
 // ---------- live updates ----------
 function renderAll() { renderWatchlist(); renderSearches(); renderBids(); renderNotes(); }
 chrome.storage.onChanged.addListener((ch) => {
-  if (ch.watchlist || ch.settings) renderWatchlist();
+  if (ch.storeRev) { renderWatchlist(); renderNotes(); }
+  if (ch.settings) renderWatchlist();
   if (ch.searches) renderSearches();
   if (ch.bids) renderBids();
-  if (ch.notes) renderNotes();
 });
 setInterval(renderWatchlist, 60000); // keep "time left" current
 showTab(); loadSettings(); renderAll();

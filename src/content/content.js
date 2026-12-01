@@ -166,7 +166,8 @@
     const s = await getSettings();
     const d = await waitFor(() => { const x = parseListing(); return x.price != null ? x : null; }, 10000) || parseListing();
     const key = listingKey(d.url);
-    const { watchlist = {}, notes = {} } = await chrome.storage.local.get(["watchlist", "notes"]);
+    // Records live in the extension's IndexedDB, which only the background can reach.
+    const rec = (await chrome.runtime.sendMessage({ type: "getRecords", urls: [d.url] }).catch(() => ({})))?.[d.url] || null;
     const where = d.zip || d.location;
     const miles = where ? await milesBetween(s.homeZip, where) : null;
     // Use the listing's own buyer's premium when the page shows one.
@@ -188,10 +189,10 @@
         </div>
         ${miles != null && miles > s.maxMiles ? `<div class="gh-warn">Past your ${s.maxMiles} mi limit</div>` : ""}
         <div class="gh-line">
-          <input class="gh-mybid" type="number" min="0" step="1" placeholder="My bid / max $" value="${watchlist[key]?.myBid ?? ""}">
-          <button class="gh-watch">${watchlist[key] ? "Watching ✓" : "Watch"}</button>
+          <input class="gh-mybid" type="number" min="0" step="1" placeholder="My bid / max $" value="${rec?.myMaxBid ?? ""}">
+          <button class="gh-watch">${rec?.watched ? "Watching ✓" : "Watch"}</button>
         </div>
-        <textarea class="gh-note" placeholder="Private note, e.g. rust on frame, max $800">${(notes[key]?.text || "").replace(/</g, "&lt;")}</textarea>
+        <textarea class="gh-note" placeholder="Private note, e.g. rust on frame, max $800">${(rec?.notes || "").replace(/</g, "&lt;")}</textarea>
       </div>`;
     document.body.appendChild(el);
 
@@ -202,17 +203,13 @@
       e.target.textContent = res.watching ? "Watching ✓" : "Watch";
     };
     el.querySelector(".gh-mybid").onchange = async (e) => {
-      const { watchlist = {} } = await chrome.storage.local.get("watchlist");
-      if (watchlist[key]) { watchlist[key].myBid = parseFloat(e.target.value) || null; await chrome.storage.local.set({ watchlist }); }
+      await chrome.runtime.sendMessage({ type: "setMyBid", item: d, myBid: parseFloat(e.target.value) || null });
     };
     let t;
     el.querySelector(".gh-note").oninput = (e) => {
       clearTimeout(t);
       t = setTimeout(async () => {
-        const { notes = {} } = await chrome.storage.local.get("notes");
-        const v = e.target.value.trim();
-        if (v) notes[key] = { text: v, title: d.title, url: d.url, updated: Date.now() }; else delete notes[key];
-        await chrome.storage.local.set({ notes });
+        await chrome.runtime.sendMessage({ type: "setNote", item: d, text: e.target.value.trim() });
       }, 500);
     };
   }
@@ -222,7 +219,7 @@
     const items = parseResults();
     if (!items.length) return;
     const s = await getSettings();
-    const { notes = {}, watchlist = {} } = await chrome.storage.local.get(["notes", "watchlist"]);
+    const recs = (await chrome.runtime.sendMessage({ type: "getRecords", urls: items.map((i) => i.url) }).catch(() => ({}))) || {};
     ensureToolbar(s);
     let hidden = 0;
     for (const it of items) {
@@ -233,7 +230,7 @@
       let badge = it.card.querySelector(".gh-badge");
       if (!badge) { badge = document.createElement("div"); badge.className = "gh-badge"; it.card.prepend(badge); }
       const html = `${it.price != null ? money(c.total) + " true" : ""}${miles != null ? ` · ${miles} mi` : ""}` +
-        `${watchlist[key] ? " · ★" : ""}${notes[key] ? ` · 📝 ${notes[key].text.slice(0, 40).replace(/</g, "&lt;")}` : ""}`;
+        `${recs[it.url]?.watched ? " · ★" : ""}${recs[it.url]?.notes ? ` · 📝 ${recs[it.url].notes.slice(0, 40).replace(/</g, "&lt;")}` : ""}`;
       // Only touch the DOM when something changed, so our own edits don't
       // retrigger the page observer in a loop.
       if (badge.innerHTML !== html) badge.innerHTML = html;

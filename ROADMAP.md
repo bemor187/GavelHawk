@@ -120,12 +120,12 @@ Turn the GovDeals extension into a platform with GovDeals as its first site. No 
   (`{track, alerts, bid, snipe}`).
 - [x] **M2.2 Port GovDeals** (done 2026-11-30) into `src/sites/govdeals/` behind the contract. Core code calls adapters only.
   Check: all M1 checks still pass; GovDeals behaves exactly as before.
-- [ ] **M2.3 Unified auction record + IndexedDB store** (`src/core/store.js`). Record fields:
+- [x] **M2.3 Unified auction record + IndexedDB store** (done 2026-11-30) (`src/core/store.js`). Record fields:
   `id` (`<site>:<key>`), `site`, `url`, `title`, `category`, `location`, `price`, `currency`, `endsAt`,
   `status`, `myMaxBid`, `myBids[]`, `finalPrice`, `notes`, `tags[]`, `keywords[]`, `hidden`,
   `firstSeen`, `lastChecked`, `history[]` (status changes with timestamps).
   Use IndexedDB (chrome.storage.local caps at 10 MB).
-- [ ] **M2.4 Migration** from the old `watchlist`/`notes`/`bids` keys into the store, run once on update.
+- [x] **M2.4 Migration** (done 2026-11-30; awaiting owner check on real data) from the old `watchlist`/`notes`/`bids` keys into the store, run once on update.
   Check: a v0.2 export imported into v0.3 shows every item and note.
 - [x] **M2.5 Manifest per-site matches.** (done 2026-11-30, `tools/gen-manifest.js`) Content scripts and host permissions generated from the adapter list.
 

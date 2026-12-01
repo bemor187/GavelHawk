@@ -24,6 +24,12 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-11-30 — Every auction gets one record, with room to grow
+**What's new:** Watched items and notes now live in one auction record each, in the browser's built-in database (IndexedDB) instead of a 10 MB settings store. Existing watchlists and notes move over automatically on update, and old backup files still import.
+**How we got here:** Defined one record shape for every site (price, close time, status, my max bid, bids, notes, tags, keywords, history), wrote a one-time migration that keeps the original data as a backup, and routed the on-page panel through the background worker because page scripts can't open the extension's database.
+**Interesting facts:** The browser test seeds old-style data, migrates it, runs the migration a second time (it correctly does nothing) and checks the dashboard. The panel's Watch button, note box and My bid all round-trip into the new records in the end-to-end test (12/12).
+**Hook:** One record per auction, every site, searchable: the foundation for the all-in-one dashboard.
+
 ## 2026-11-30 — Under the hood: ready for more than one auction site
 **What's new:** GavelHawk's core no longer knows anything about GovDeals' pages. GovDeals is now a plug-in "site adapter", and adding a site means adding a folder. No visible change for users, which was the point.
 **How we got here:** Wrote an adapter contract, a site registry, moved every GovDeals selector and URL rule into `src/sites/govdeals/`, and made the manifest's site entries generate from a small per-site file. Then reran everything.
