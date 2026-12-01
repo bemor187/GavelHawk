@@ -26,6 +26,11 @@
       return true;
     }
     if (msg.type === "placeBid") { placeBid(msg.amount).then(reply); return true; }
+    if (msg.type === "checkBid") {   // dry run: report what's there, click nothing
+      waitFor(() => { const x = findBidControls(); return x.input && x.button ? x : null; }, 8000)
+        .then((x) => reply({ input: !!x?.input, button: !!x?.button }));
+      return true;
+    }
     if (msg.type === "getEnd") { getEnd().then(reply); return true; }
     if (msg.type === "armSnipe") { reply({ ok: true }); armSnipe(msg); return false; }
   });
@@ -100,23 +105,36 @@
   // keep a port open and report the close time (PC clock) every 2 s; the
   // background, whose timers aren't throttled like a hidden tab's, tells us
   // when to stage (amount typed, Bid Now clicked) and when to fire (Accept Bid).
+  const armed = new Set();   // bid ids armed in this tab
   async function armSnipe({ bidId, amount, dryRun }) {
-    const port = chrome.runtime.connect({ name: "snipe" });
-    port.postMessage({ hello: bidId });
+    if (armed.has(bidId)) return;     // a retried armSnipe message
+    armed.add(bidId);
     await waitFor(() => api.endsAt && api.haveClock, 10000);
+    let staged = null, finished = false, port = null, iv = null, retries = 0;
     const report = () => { try { port.postMessage({ endLocal: closeLocal(), exact: !!api.endsAt, skew: api.skew }); } catch {} };
-    report();
-    const iv = setInterval(report, 2000);
-    port.onDisconnect.addListener(() => clearInterval(iv));
-    let staged = null;
-    port.onMessage.addListener(async (m) => {
+    // The port also wakes the background worker. If the worker is stopped
+    // (Chrome can stop it at any time), the port drops; reconnect so the
+    // worker restarts and resumes this bid from storage.
+    const connect = () => {
+      port = chrome.runtime.connect({ name: "snipe" });
+      port.postMessage({ hello: bidId, staged: !!staged });
+      port.onMessage.addListener(onMsg);
+      port.onDisconnect.addListener(() => {
+        clearInterval(iv);
+        if (finished || ++retries > 20) return;
+        setTimeout(() => { if (!finished) { connect(); report(); iv = setInterval(report, 2000); } }, 200);
+      });
+    };
+    const onMsg = async (m) => {
+      if (m.gone) { finished = true; clearInterval(iv); return; }
       if (m.stage) {
         if (dryRun) { port.postMessage({ staged: true, dry: true }); return; }
         const st = await stageBid(amount, 4000);
         staged = st.confirm || null;
         port.postMessage({ staged: !!staged, error: st.error });
       }
-      if (m.fire) {
+      if (m.fire && !finished) {
+        finished = true;   // fire once, never reconnect after this
         const t = Date.now(), endAt = closeLocal();
         let result;
         if (dryRun) {
@@ -131,7 +149,10 @@
         if (!dryRun && result.ok) await sleep(2500);
         port.postMessage({ done: true, ...result, firedBeforeEndMs, highBidder: parseListing().highBidder });
       }
-    });
+    };
+    connect();
+    report();
+    iv = setInterval(report, 2000);
   }
 
   // ---------- listing page panel ----------

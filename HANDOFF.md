@@ -53,26 +53,41 @@ If you get stuck, don't leave silent half-work: write a blocker here with exact 
 
 ### M1.1 Fix the "seconds before close" lead timer  ← START HERE
 Claimed: Claude (overnight run), 2026-11-30 (fixture dry runs only)
-Owner says it doesn't work (2026-11-30). Exact symptom not recorded yet.
-1. Reproduce first. Load the extension, open a GovDeals listing closing within ~10 min, open the popup,
-   pick "5 s before close", and schedule a **dry run**. Dry run isn't in the UI; from the dashboard tab's
-   DevTools console run:
-   `chrome.runtime.sendMessage({type:"scheduleBid", url:"<listing url>", amount:1, title:"test", endsAt:<ms>, leadSec:5, dryRun:true})`
-   (get `endsAt` from the popup's "Closes" line, or `chrome.tabs.sendMessage(<tabId>, {type:"getEnd"})`).
-   Watch the service worker console (`chrome://extensions` → GavelHawk → "service worker") for the whole run.
-2. Then do the same from the popup UI, which is what the owner uses. Note where it breaks.
-3. If you can't reproduce it, ask the owner what he saw (no notification? wrong time? never armed?) and record it here.
+Owner says it doesn't work (2026-11-30). Exact symptom still not recorded: **ask the owner what he saw.**
 
-Suspects, from reading the code (unconfirmed):
-- Popup can't load the close time (`getEnd` returns `endsAt: null`), so the lead options can't be used.
-  When the listing isn't open, `getEnd` goes through `readPage` in a hidden worker tab; check that path.
-- The "Too close to the end" guard in `popup.js` refuses anything less than 15 s plus the lead from now.
-- Service worker idles out: `stage`/`fire` are `setTimeout`s in `background.js`. The content script's
-  2 s port reports should keep the worker alive; verify in the SW console that the timers survive.
-- Stage happens 6 s early (`STAGE_MS`): if GovDeals' Accept Bid step closes or times out before fire,
-  the fallback re-runs the full sequence, which may be too slow at 2 s.
-- The armed tab is reloaded or navigated (SPA) and the `snipe` port disconnects, so it reports "tab closed".
-Done when: dry runs at 5 s and 2 s fire within ±0.5 s from the popup UI on a live lot.
+**Overnight 2026-11-30 findings (offline fixture site only, dry runs, nothing live):**
+`tests/e2e_snipe.py` runs the whole timed-bid flow against a local HTTPS stand-in for GovDeals
+(`tests/harness.py`, browser-wide host mapping, so no request can reach the live site).
+
+| Case (old v0.1.3 code) | Result |
+|---|---|
+| console dry run, 5 s / 2 s lead | PASS: fired 5.0 s / 2.0 s before close, result 29–49 ms after target |
+| server clock 4 s ahead of PC, 3 s lead | PASS: 3.0 s, skew corrected |
+| **service worker stopped after arming** | **FAIL: nothing fires, no notification, bid stuck "armed" forever** |
+| popup UI | couldn't be dry-run: popup had no dry-run option |
+
+Likely real-world causes found and fixed (commit "fix(snipe)..."):
+1. **Worker restart mid-snipe** (confirmed above). Chrome can stop the MV3 worker at any time; its timers live in
+   memory. Fix: the listing tab reconnects its port when it drops; the worker resumes the bid from storage
+   (`hello` handler in `background.js`); `{gone:true}` stops the tab if the bid was cancelled or finished.
+2. **Listing tab opened before the extension was installed/reloaded** has no content script, so the popup's
+   `getEnd` fails and it says it can't read the closing time. Fix: popup falls back to reading the listing in a
+   hidden tab. (Couldn't simulate a real reload in Playwright; tested with a tab that has no content script: PASS.)
+3. **No visible result** when Windows suppresses notifications. Fix: popup shows the last result (`lastBidResult`,
+   now with `detail.firedBeforeEndMs`).
+4. **Stuck "armed" bids** when Chrome closes mid-snipe: `sweepStaleBids()` reports and removes them on startup and every poll.
+5. Arm timing: alarms under 30 s may be delayed for packed extensions, so `scheduleBid` also arms directly;
+   `fireBid` ignores a second arm. `waitLoaded` no longer misses a tab that finished loading first.
+6. **Safety fix:** a `dryRun` bid without a lead time used to go down the set-time path and place a REAL bid.
+   Now it only checks the bid box is there (`checkBid`), clicks nothing (e2e `settime_dry`: PASS, 0 clicks).
+   The popup's new "Practice run (no bid is placed)" box refuses the set-time option.
+
+**Not yet verified on the new code:** e2e cases `console5 console2 skew popup2 restart offline_real`. The run was
+stopped by the host for low memory (not a test failure). Next agent: `python tests/e2e_snipe.py` (about 90 s per
+case, needs ~1.5 GB free RAM). `offline_real` clicks Bid Now / Accept Bid **only on the local fake page**.
+Then the owner: practice run from the popup on a live lot (tick "Practice run"), 5 s and 2 s.
+
+Done when: practice runs at 5 s and 2 s fire within ±0.5 s from the popup UI on a live lot (owner).
 
 ### M1.2 Remove the travel cost estimator: DONE 2026-11-30 (see Done)
 
@@ -99,7 +114,7 @@ check the notification. Needs M1.1 done first.
 
 ## Blockers
 
-1. **Lead timer broken (M1.1)**: symptom not yet reproduced or recorded.
+1. **Lead timer (M1.1)**: worker-restart bug reproduced and fixed offline; new-code e2e rerun pending (host ran low on memory); owner's exact symptom and a live practice run still needed.
 2. **No real bid placed yet**: needs owner approval (M1.6).
 3. **Autobid decision pending** (M1.5).
 4. Background alerts untested on live data (M1.3).

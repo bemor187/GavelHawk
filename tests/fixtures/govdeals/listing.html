@@ -56,6 +56,7 @@
 <script>
   // Fixture-only: Bid Now reveals the Accept Bid step, like the live bid box.
   document.getElementById("btnPostBid").addEventListener("click", function () {
+    window.__fixtureBidNow = (window.__fixtureBidNow || 0) + 1;
     document.getElementById("acceptStep").style.display = "block";
   });
   document.getElementById("btnAcceptbid").addEventListener("click", function () {

@@ -55,6 +55,8 @@ function waitLoaded(tabId, ms = 30000) {
     const finish = () => { chrome.tabs.onUpdated.removeListener(done); clearTimeout(t); resolve(); };
     const t = setTimeout(finish, ms);
     chrome.tabs.onUpdated.addListener(done);
+    // It may have finished loading before the listener was added.
+    chrome.tabs.get(tabId).then((tab) => { if (tab.status === "complete") finish(); }).catch(finish);
   });
 }
 
@@ -165,8 +167,9 @@ async function fireBid(alarmId) {
   const b = bids[alarmId];
   if (!b) return;
   if (b.leadSec) {
+    if (b.armed || snipes.has(alarmId)) return;   // already armed
     // Stays listed (and cancellable) until it finishes.
-    bids[alarmId] = { ...b, armed: true };
+    bids[alarmId] = { ...b, armed: true, armedAt: Date.now() };
     await local.set({ bids });
     return armSnipe(alarmId, b);
   }
@@ -174,6 +177,15 @@ async function fireBid(alarmId) {
   await local.set({ bids });
   const tab = await chrome.tabs.create({ url: b.url, active: true });
   await waitLoaded(tab.id);
+  if (b.dryRun) {
+    // Practice run of a set-time bid: find the bid box, click nothing.
+    const chk = await ask(tab.id, { type: "checkBid" });
+    const ok = chk?.input && chk?.button;
+    const message = ok ? `Would have bid ${money(b.amount)}. Bid box found; nothing was clicked.`
+      : "Bid box not found. Are you signed in?";
+    await local.set({ lastBidResult: { title: ok ? "Dry run OK" : "Dry run FAILED", message, url: b.url, at: Date.now(), detail: { dryRun: true } } });
+    return notify(ok ? "Dry run OK" : "Dry run FAILED", message, b.url);
+  }
   const res = await ask(tab.id, { type: "placeBid", amount: b.amount });
   if (res?.ok) notify("Bid placed", `${money(b.amount)} on ${b.title || "listing"}` +
     (res.autoBid ? " (as Autobid max)" : ""), b.url);
@@ -191,7 +203,7 @@ async function armSnipe(id, b) {
   }
 }
 
-async function finishSnipe(id, title, message) {
+async function finishSnipe(id, title, message, detail = {}) {
   const sn = snipes.get(id);
   if (!sn || sn.done) return;
   sn.done = true;
@@ -200,15 +212,32 @@ async function finishSnipe(id, title, message) {
   try { sn.port?.disconnect(); } catch {}
   const { bids = {} } = await local.get("bids");
   delete bids[id];
-  await local.set({ bids, lastBidResult: { title, message, url: sn.b.url, at: Date.now() } });
+  await local.set({ bids, lastBidResult: { title, message, url: sn.b.url, at: Date.now(),
+    detail: { leadSec: sn.b.leadSec, dryRun: !!sn.b.dryRun, ...detail } } });
   notify(title, message, sn.b.url);
 }
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "snipe") return;
   let id = null;
-  port.onMessage.addListener((m) => {
-    if (m.hello) { id = m.hello; const s0 = snipes.get(id); if (s0) s0.port = port; return; }
+  port.onMessage.addListener(async (m) => {
+    if (m.hello) {
+      id = m.hello;
+      let s0 = snipes.get(id);
+      if (!s0) {
+        // The service worker was stopped and restarted mid-snipe, which wipes
+        // in-memory timers. The tab reconnects; pick the bid back up from
+        // storage. If it's gone (finished or cancelled), tell the tab to stop.
+        const { bids = {} } = await local.get("bids");
+        const b = bids[id];
+        if (!b || !b.leadSec) { try { port.postMessage({ gone: true }); port.disconnect(); } catch {} id = null; return; }
+        s0 = { b, staged: !!m.staged, fired: false, done: false, resumed: true };
+        snipes.set(id, s0);
+        console.log("[GavelHawk] snipe resumed after worker restart", id);
+      }
+      s0.port = port;
+      return;
+    }
     const sn = snipes.get(id);
     if (!sn) return;
     const { b } = sn, leadMs = b.leadSec * 1000;
@@ -229,10 +258,11 @@ chrome.runtime.onConnect.addListener((port) => {
     }
     if (m.done) {
       const when = m.firedBeforeEndMs == null ? "" : ` ${(m.firedBeforeEndMs / 1000).toFixed(1)}s before close`;
-      if (m.dry) return finishSnipe(id, "Dry run OK", `Would have bid ${money(b.amount)}${when}`);
+      const detail = { firedBeforeEndMs: m.firedBeforeEndMs, resumed: !!sn.resumed };
+      if (m.dry) return finishSnipe(id, "Dry run OK", `Would have bid ${money(b.amount)}${when}`, detail);
       if (m.ok) finishSnipe(id, "Bid placed", `${money(b.amount)}${when} on ${b.title || "listing"}` +
-        (m.autoBid ? " (as Autobid max)" : "") + (m.highBidder ? ". You're the high bidder." : ""));
-      else finishSnipe(id, "Bid FAILED", m.error || "Unknown error. Check the tab.");
+        (m.autoBid ? " (as Autobid max)" : "") + (m.highBidder ? ". You're the high bidder." : ""), detail);
+      else finishSnipe(id, "Bid FAILED", m.error || "Unknown error. Check the tab.", detail);
     }
   });
   port.onDisconnect.addListener(() => {
@@ -240,10 +270,28 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
+// Armed bids whose close has passed with nothing running: the tab and the
+// worker both went away (Chrome closed, PC asleep). Report them instead of
+// leaving them "armed" forever.
+async function sweepStaleBids() {
+  const { bids = {} } = await local.get("bids");
+  let changed = false;
+  for (const [id, b] of Object.entries(bids)) {
+    if (!b.armed || snipes.has(id) || !b.endsAt || b.endsAt > Date.now() - 60000) continue;
+    delete bids[id]; changed = true;
+    const message = `Didn't complete: ${b.title || b.url}. Chrome or the listing tab closed before the bid time.`;
+    await local.set({ lastBidResult: { title: "Bid FAILED", message, url: b.url, at: Date.now(), detail: { stale: true } } });
+    notify("Bid FAILED", message, b.url);
+  }
+  if (changed) await local.set({ bids });
+}
+chrome.runtime.onStartup.addListener(sweepStaleBids);
+
 // ---------- alarms ----------
 let polling = false;
 chrome.alarms.onAlarm.addListener(async (a) => {
   if (a.name.startsWith("bid-")) return fireBid(a.name);
+  if (a.name === "poll") sweepStaleBids();
   if (a.name === "poll" && !polling) {
     polling = true;
     try { await refreshWatchlist(); await checkSearches(); } finally { polling = false; }
@@ -280,7 +328,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         bids[id] = { url: msg.url, amount: msg.amount, when, title: msg.title || "",
           ...(leadSec ? { leadSec, endsAt: msg.endsAt } : {}), ...(msg.dryRun ? { dryRun: true } : {}) };
         await local.set({ bids });
-        chrome.alarms.create(id, { when: leadSec ? Math.max(Date.now() + 500, when - ARM_MS) : when });
+        const alarmAt = leadSec ? Math.max(Date.now() + 500, when - ARM_MS) : when;
+        chrome.alarms.create(id, { when: alarmAt });
+        // Alarms under 30 s out may be delayed to 30 s (packed extensions), so
+        // also arm directly; fireBid ignores the second call.
+        if (alarmAt - Date.now() < 30000) setTimeout(() => fireBid(id), Math.max(0, alarmAt - Date.now()));
         return { id };
       }
       case "getEnd": {

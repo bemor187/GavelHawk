@@ -14,6 +14,9 @@
     .ends { font-size: 12px; line-height: 1.4; min-height: 17px; opacity: .85; }
     .ends b { font-variant-numeric: tabular-nums; }
     .hidden { display: none; }
+    .check { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+    .check input { width: auto; }
+    .bad { color: var(--red); } .good { color: var(--green); }
   </style>
 </head>
 <body>
@@ -37,9 +40,12 @@
       </select>
     </div>
     <input id="when" type="datetime-local" class="hidden">
-    <button type="submit">Schedule bid</button>
+    <label class="check" title="Runs the whole timed bid (opens the listing, times it to the second, notifies you) but never clicks Bid Now or Accept Bid">
+      <input id="dry" type="checkbox"> Practice run (no bid is placed)</label>
+    <button id="submit" type="submit">Schedule bid</button>
   </form>
   <ul id="list"></ul>
+  <div id="last" class="ends"></div>
   <hr>
   <div class="row">
     <button id="dash" class="secondary">Open dashboard</button>

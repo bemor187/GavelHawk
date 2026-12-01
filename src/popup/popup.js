@@ -13,7 +13,7 @@ async function refresh() {
   for (const [id, b] of Object.entries(bids).sort((a, z) => a[1].when - z[1].when)) {
     const li = document.createElement("li");
     const span = document.createElement("span");
-    span.textContent = `$${b.amount} · ` + (b.leadSec
+    span.textContent = (b.dryRun ? "Practice · " : "") + `$${b.amount} · ` + (b.leadSec
       ? `${b.leadSec}s before close${b.armed ? " (armed)" : ""} · ${fmt(b.endsAt)}`
       : new Date(b.when).toLocaleString());
     span.title = b.title || b.url;
@@ -29,7 +29,7 @@ async function refresh() {
 function showEnd() {
   const el = $("ends");
   if (!end) { el.textContent = ""; return; }
-  if (!end.endsAt) { el.textContent = "Couldn't read the closing time. Use “At a set time…”."; return; }
+  if (!end.endsAt) { el.textContent = "Couldn't read the closing time. Refresh the listing tab and reopen this, or use “At a set time…”."; return; }
   const lead = $("lead").value;
   const left = end.endsAt - (Date.now() + (end.clockSkewMs || 0));
   const h = Math.floor(left / 3600000), m = Math.floor((left % 3600000) / 60000), s = Math.floor((left % 60000) / 1000);
@@ -59,9 +59,16 @@ async function loadEnd(url, tabId) {
   if (!isListingUrl(url)) { showEnd(); return; }
   $("ends").textContent = "Loading closing time…";
   let r = null;
-  try {
-    r = tabId != null ? await chrome.tabs.sendMessage(tabId, { type: "getEnd" }) : await send({ type: "getEnd", url });
-  } catch {}
+  // The open tab answers fastest. It can't when it was opened before
+  // GavelHawk was installed or reloaded (no content script yet: "Receiving end
+  // does not exist"), so fall back to reading the listing in a hidden tab.
+  if (tabId != null) {
+    try { r = await chrome.tabs.sendMessage(tabId, { type: "getEnd" }); } catch {}
+    if (!r?.endsAt && seq === loadSeq) $("ends").textContent = "Loading closing time (reading the listing in the background)…";
+  }
+  if (!r?.endsAt) {
+    try { r = await send({ type: "getEnd", url }); } catch {}
+  }
   if (seq !== loadSeq) return;
   end = r || { endsAt: null };
   if (r?.title) $("f").dataset.title = r.title;
@@ -97,13 +104,17 @@ $("f").onsubmit = async (e) => {
   if (!(amount > 0)) return alert("Enter a bid amount");
   const title = $("f").dataset.title || "";
   if (lead === "custom") {
+    // Practice runs only exist for "N s before close"; never let a ticked
+    // practice box turn into a real set-time bid.
+    if ($("dry").checked) return alert("Practice runs work with “N s before close” only. Untick Practice run or pick a lead time.");
     const when = new Date($("when").value).getTime();
     if (!(when > Date.now())) return alert("Pick a future time");
     await send({ type: "scheduleBid", url, amount, when, title });
   } else {
     if (!end?.endsAt) return alert("Closing time not loaded yet. Wait a moment, or use “At a set time…”.");
     if (end.endsAt - lead * 1000 <= Date.now() + 15000) return alert("Too close to the end to schedule. Bid on the page instead.");
-    await send({ type: "scheduleBid", url, amount, title, endsAt: end.endsAt, leadSec: +lead });
+    const dryRun = $("dry").checked;
+    await send({ type: "scheduleBid", url, amount, title, endsAt: end.endsAt, leadSec: +lead, ...(dryRun ? { dryRun } : {}) });
   }
   $("amount").value = "";
   refresh();
@@ -114,5 +125,16 @@ $("check").onclick = async (e) => {
   await send({ type: "checkNow" });
   e.target.textContent = "Check now";
 };
-chrome.storage.onChanged.addListener((ch) => { if (ch.bids) refresh(); });
-refresh();
+// Last timed-bid result, so it's visible even if Windows hides the notification.
+async function showLast() {
+  const { lastBidResult: r } = await chrome.storage.local.get("lastBidResult");
+  const el = $("last");
+  if (!r) { el.textContent = ""; return; }
+  el.textContent = `Last: ${r.title}. ${r.message} (${new Date(r.at).toLocaleString()})`;
+  el.className = "ends " + (/FAILED/.test(r.title) ? "bad" : "good");
+}
+$("dry").onchange = () => { $("submit").textContent = $("dry").checked ? "Schedule practice run" : "Schedule bid"; };
+chrome.storage.onChanged.addListener((ch) => { if (ch.bids) refresh(); if (ch.lastBidResult) showLast(); });
+refresh(); showLast();
+// Exposed for tests (tests/e2e_snipe.py).
+globalThis.loadEnd = loadEnd;

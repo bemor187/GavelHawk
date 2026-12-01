@@ -24,6 +24,12 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-11-30 — Timed bids survive a sleepy Chrome
+**What's new:** Timed ("N seconds before close") bids now recover if Chrome stops GavelHawk's background worker mid-countdown, the popup can read the closing time even from a tab opened before the extension loaded, there's a "Practice run" checkbox, and the popup shows the last result in case Windows hides the notification.
+**How we got here:** Built an offline stand-in for the auction site (a local HTTPS server the test browser is pointed at), so the whole timed-bid flow runs end to end without touching the real site. Normal runs hit the target exactly (5.0 s and 2.0 s before close, results within 50 ms); stopping the background worker after arming made the bid silently vanish. That's now fixed by having the listing tab reconnect and the worker resume the bid from storage. Also found and closed a path where a "dry run" with a set time would have bid for real.
+**Interesting facts:** Playwright's request routing doesn't cover tabs an extension opens itself; the harness switched to browser-wide host mapping so nothing can leak to the live site. Still to do: rerun the full timing suite on the new code and a live practice run by the owner. Don't promote timed bids as reliable yet.
+**Hook:** We stopped GavelHawk's brain mid-countdown on purpose. Now it wakes up and still bids on time. (Pending final checks.)
+
 ## 2026-11-30 — A test suite that runs anywhere Node does
 **What's new:** GavelHawk has a committed test harness: 12 parser and cost tests that run with plain Node (no npm install), a headless Chrome load test, and one command (`bash tests/check.sh`) for every pre-push check.
 **How we got here:** Earlier test scripts lived in throwaway session folders and were lost. This time a ~680-line dependency-free DOM and CSS-selector engine lets the real content-script parser run against saved pages inside Node. Live page capture was blocked by the site's bot protection, so the fixtures are hand-built from selectors verified on the live site.
