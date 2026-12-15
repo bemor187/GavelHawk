@@ -22,6 +22,9 @@
     return s && k ? `${s.id}:${k}` : null;
   }
   const isListingUrl = (url) => !!forUrl(url)?.isListingUrl(url);
+  // Capability of the site behind a URL: "bid", "snipe", "alerts", "track"...
+  // Off unless the adapter turns it on.
+  const can = (url, cap) => !!forUrl(url)?.capabilities?.[cap];
 
   // ---------- parsing helpers for adapters ----------
   const text = (el) => (el ? el.innerText || el.textContent || "" : "").trim();
@@ -56,6 +59,6 @@
     return patterns.some((p) => p.test(body));
   }
 
-  globalThis.GHSites = { register, all, byId, forUrl, recordId, isListingUrl };
+  globalThis.GHSites = { register, all, byId, forUrl, recordId, isListingUrl, can };
   globalThis.GHParseUtil = { text, num, zipIn, isVisible, byLabel, pageHas };
 })();

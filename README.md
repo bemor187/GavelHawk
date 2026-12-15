@@ -1,6 +1,24 @@
 # 🦅 GavelHawk
 
-A Chrome extension that cuts the time you spend on [GovDeals](https://www.govdeals.com).
+A Chrome extension that cuts the time you spend on online auctions: [GovDeals](https://www.govdeals.com) plus 10 more sites (track only for now, see below).
+
+## Supported sites
+
+| Site | Watch, notes, true cost, distance | Background alerts | Timed bids | How far it's checked |
+|---|---|---|---|---|
+| GovDeals | ✅ | ✅ | ✅ | Live (2026-11-20) |
+| AllSurplus | ✅ | ✅ | — | URLs live; page selectors borrowed from GovDeals (same company), not yet seen live |
+| Public Surplus | ✅ | ✅ | — | URLs live; reads by labels |
+| GSA Auctions | ✅ | ✅ | — | URLs live; reads by labels |
+| Municibid | ✅ | ✅ | — | URLs and listing labels live (one listing) |
+| HiBid | ✅ | ✅ | — | URLs live; reads by labels / structured data |
+| Proxibid | ✅ | ✅ | — | URLs live; reads by labels / structured data |
+| BidSpotter | ✅ | ✅ | — | URLs live; reads by labels / structured data |
+| LiveAuctioneers | ✅ | ✅ | — | URLs live; reads by labels / structured data |
+| ShopGoodwill | ✅ | ✅ | — | URLs live; reads by labels / structured data |
+| eBay | ✅ (pages you open) | Off: eBay's terms bar automated access | — | URLs live |
+
+"Track only" sites never get a bid click: GavelHawk refuses to schedule a bid there until that site's bid flow passes a dry run and an approved live bid. On sites other than GovDeals, fields the page doesn't show clearly stay blank rather than guessed. If a site reads wrong, its exact selectors go in `src/sites/<site>/adapter.js`.
 
 | Feature | What it does |
 |---|---|
@@ -60,7 +78,9 @@ src/
   content/             site-neutral page script: panel, badges, filters, bid clicks
   sites/               one folder per auction site (adapter.js, pagehook.js, site.json)
     adapter-contract.md  what a site adapter must provide
+    generic.js           shared reading kit: selectors -> structured data -> labels
     govdeals/            GovDeals: the only code that knows its page layout
+    allsurplus/ ebay/ hibid/ ...  one small adapter each (URL rules + optional selectors)
 tools/gen-manifest.js  builds the per-site manifest entries from src/sites/*/site.json
 tests/                 bash tests/check.sh runs every check
   popup/               toolbar popup: quick bid scheduling

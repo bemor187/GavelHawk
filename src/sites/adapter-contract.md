@@ -75,8 +75,37 @@ field is `null`, and the core copes.
 5. Record ids are `<id>:<listingKey>`. Changing `listingKey` for an existing
    site needs a migration.
 
+## Kit adapters (`src/sites/generic.js`)
+
+Most sites don't need a hand-written adapter. `GHGeneric.site({...})` builds a
+full track-only adapter from URL rules and optional selectors:
+
+```js
+GHGeneric.site({
+  id: "hibid", name: "HiBid",
+  host: /(^|\.)hibid\.com$/i,          // hostname test
+  listing: /\/lot\/(\d+)/i,             // full-URL test; capture groups join with "-" into the key
+  sel: { price: "...", endsAt: "...", card: "..." },   // optional exact selectors
+  labels: { endsAt: [/close\s*date/i] },               // optional extra labels, tried first
+  capabilities: { alerts: false },                      // optional: e.g. sites whose terms bar background reads
+  verified: "url-only" | "labels" | "live", notes: "..."
+});
+```
+
+Each field is read from, in order: the exact selector, schema.org JSON-LD,
+label text (also in table cells), then page meta tags. Times understand zone
+names ("10:17 AM ET"), ISO strings and countdowns ("2d 3h", approximate).
+Kit adapters are track only (`bid: false, snipe: false`) and their
+`findBidControls`/`findConfirm` return nothing. The core checks
+`GHSites.can(url, "bid")` before scheduling or clicking anything, and
+`GHSites.can(url, "alerts")` before opening a page in the background.
+
+`node tools/gen-manifest.js` also writes the adapter script tags in the popup
+and dashboard (between `<!-- gh:sites -->` markers).
+
 ## Core API the adapter can use
 
 - `GHSites.register(adapter)`, `GHSites.forUrl(url)`, `GHSites.byId(id)`, `GHSites.all()`
 - `GHSites.recordId(url)` -> `"<site>:<key>"` or null
+- `GHSites.can(url, cap)` -> true if the URL's site has that capability
 - `GHParseUtil` helpers: `text(el)`, `num(s)`, `zipIn(s)`, `byLabel(patterns, root)`, `pageHas(patterns)`, `isVisible(el)`

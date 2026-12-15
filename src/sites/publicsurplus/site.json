@@ -1,0 +1,9 @@
+{
+  "id": "publicsurplus",
+  "name": "Public Surplus",
+  "matches": [
+    "https://*.publicsurplus.com/*"
+  ],
+  "hosts": [],
+  "pagehook": false
+}

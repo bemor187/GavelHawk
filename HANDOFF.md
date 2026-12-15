@@ -55,6 +55,20 @@ Everything is pushed to `main`, one commit per task.
   It was read-only: no login, no form, no bid. The harness now maps the hosts browser-wide to a local server, so this can't recur.
 - The host stopped the long timing run for low memory. Orphaned test browsers were cleaned up, and that run wasn't restarted.
 
+## Multi-site run 2026-12-15 (Claude, branch `feat/multi-site-adapters`, PR open, not merged)
+
+- New `src/sites/generic.js` kit + 10 track-only adapters (AllSurplus, Public Surplus, GSA Auctions, Municibid, HiBid,
+  Proxibid, BidSpotter, LiveAuctioneers, ShopGoodwill, eBay). URL rules checked against real URLs from live search results.
+- Core gates: `GHSites.can(url, cap)`. Content script refuses placeBid/checkBid/armSnipe on track-only sites; background
+  `scheduleBid` refuses them; popup and dashboard say so. Sites with `alerts: false` (eBay) are never read in the background
+  and get no "Save this search" button.
+- `tools/gen-manifest.js` now also writes the popup/dashboard adapter script tags (`<!-- gh:sites -->` markers).
+- Checks: syntax and 45 unit tests pass, manifest check passes. **Load test not run** (Playwright isn't installed in that
+  session). No live page of any new site was read by the extension; only Municibid's labels were seen live.
+- **Next task:** load unpacked, open one listing + one results page per new site, confirm title/price/end/location fill in.
+  Where one misses, add exact selectors to that site's `sel` in its adapter and save a stripped fixture.
+- Note for distribution: new host permissions make Chrome ask existing users to approve them on update.
+
 ---
 
 **You need nothing but this file to start.** Read it top to bottom, then follow "How to work" below.

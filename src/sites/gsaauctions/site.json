@@ -1,0 +1,9 @@
+{
+  "id": "gsaauctions",
+  "name": "GSA Auctions",
+  "matches": [
+    "https://*.gsaauctions.gov/*"
+  ],
+  "hosts": [],
+  "pagehook": false
+}

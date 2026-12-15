@@ -1,0 +1,9 @@
+{
+  "id": "proxibid",
+  "name": "Proxibid",
+  "matches": [
+    "https://*.proxibid.com/*"
+  ],
+  "hosts": [],
+  "pagehook": false
+}

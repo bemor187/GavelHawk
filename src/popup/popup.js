@@ -77,7 +77,7 @@ async function loadEnd(url, tabId) {
 
 chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => {
   // A supported site but not a listing: offer to read it as an account page (M3.3).
-  if (t?.url && GHSites.forUrl(t.url) && !isListingUrl(t.url)) {
+  if (t?.url && GHSites.forUrl(t.url)?.readAccountPages && !isListingUrl(t.url)) {
     $("acct").classList.remove("hidden");
     $("acctRead").onclick = async () => {
       $("acctMsg").textContent = "Reading…";
@@ -114,6 +114,7 @@ $("f").onsubmit = async (e) => {
   const amount = parseFloat($("amount").value);
   const lead = $("lead").value;
   if (!isListingUrl(url)) return alert("Enter a listing URL from a supported site (" + GHSites.all().map((s) => s.name).join(", ") + ")");
+  if (!GHSites.can(url, "bid")) return alert(`GavelHawk tracks ${GHSites.forUrl(url).name} but can't bid there yet. Use Watch on the listing page.`);
   if (!(amount > 0)) return alert("Enter a bid amount");
   const title = $("f").dataset.title || "";
   if (lead === "custom") {

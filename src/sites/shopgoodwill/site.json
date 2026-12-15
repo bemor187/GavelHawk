@@ -1,0 +1,9 @@
+{
+  "id": "shopgoodwill",
+  "name": "ShopGoodwill",
+  "matches": [
+    "https://*.shopgoodwill.com/*"
+  ],
+  "hosts": [],
+  "pagehook": false
+}
