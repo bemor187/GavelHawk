@@ -55,6 +55,34 @@ Everything is pushed to `main`, one commit per task.
   It was read-only: no login, no form, no bid. The harness now maps the hosts browser-wide to a local server, so this can't recur.
 - The host stopped the long timing run for low memory. Orphaned test browsers were cleaned up, and that run wasn't restarted.
 
+## Multi-site run 2026-12-15 (Claude, branch `feat/multi-site-adapters`, PR open, not merged)
+
+- New `src/sites/generic.js` kit + 10 track-only adapters (AllSurplus, Public Surplus, GSA Auctions, Municibid, HiBid,
+  Proxibid, BidSpotter, LiveAuctioneers, ShopGoodwill, eBay). URL rules checked against real URLs from live search results.
+- Core gates: `GHSites.can(url, cap)`. Content script refuses placeBid/checkBid/armSnipe on track-only sites; background
+  `scheduleBid` refuses them; popup and dashboard say so. Sites with `alerts: false` (eBay) are never read in the background
+  and get no "Save this search" button.
+- `tools/gen-manifest.js` now also writes the popup/dashboard adapter script tags (`<!-- gh:sites -->` markers).
+- Checks: syntax and 45 unit tests pass, manifest check passes. **Load test not run** (Playwright isn't installed in that
+  session). No live page of any new site was read by the extension; only Municibid's labels were seen live.
+- **Next task:** load unpacked, open one listing + one results page per new site, confirm title/price/end/location fill in.
+  Where one misses, add exact selectors to that site's `sel` in its adapter and save a stripped fixture.
+- Note for distribution: new host permissions make Chrome ask existing users to approve them on update.
+
+## Live read 2026-12-16 (Claude, same branch, read only: no sign-ins, no bids)
+
+- Each adapter was loaded from the branch into the real page (logged out) and run on a listing and a results page.
+  All 11 sites now read title, price, end time and location where the page shows them; GovDeals re-read fine too.
+- Fixed in `generic.js`: dates with zone words ("8:00 AM Eastern", "12:00 PM CT") and no year; label values in the
+  next wrapper/cell; a value that repeats the label ("19.5% Buyer's Premium"); prices like "310 USD"; premium stated
+  in prose; site name trimmed from titles; result titles that are only a price; "1 Day Left" on cards; a `<time>`
+  whose datetime has only a date (LiveAuctioneers). Per-site selectors added for HiBid, BidSpotter, eBay results,
+  Municibid results, Public Surplus, GSA, LiveAuctioneers. 48 unit tests pass.
+- Known limits: Proxibid result cards show no end time or place; Proxibid and LiveAuctioneers times are live-sale
+  starts, not lot closes. On 2026-12-15 GovDeals pages briefly failed to load their own data in the owner's Chrome;
+  they loaded normally on 2026-12-16.
+- Still not run: the Playwright load test (Playwright isn't installed in these sessions).
+
 ---
 
 **You need nothing but this file to start.** Read it top to bottom, then follow "How to work" below.

@@ -1,0 +1,9 @@
+{
+  "id": "hibid",
+  "name": "HiBid",
+  "matches": [
+    "https://*.hibid.com/*"
+  ],
+  "hosts": [],
+  "pagehook": false
+}

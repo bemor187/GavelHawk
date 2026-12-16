@@ -1,0 +1,9 @@
+{
+  "id": "liveauctioneers",
+  "name": "LiveAuctioneers",
+  "matches": [
+    "https://*.liveauctioneers.com/*"
+  ],
+  "hosts": [],
+  "pagehook": false
+}

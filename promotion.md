@@ -24,6 +24,16 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-12-16 — Eleven sites, read on the real pages
+**What's new:** Every supported site was checked on its real listing and search pages, logged out and read only. Six sites had gaps (missing end times, prices, locations or premiums) and all are fixed.
+**How we got here:** Loaded each site's adapter into a real page and compared what it read with what the page showed, then fixed the shared reader and added exact selectors where needed.
+**Interesting facts:** Auction sites write times many ways: "Saturday, December 19 | 8:00 AM Eastern", "Time Left: 12 days 5 hours", "1 Day Left", or a date-only tag next to the real time. Some sites' structured data even carries a placeholder midnight end time.
+
+## 2026-12-15 — From one site to eleven
+**What's new:** GavelHawk now recognises listings and search pages on AllSurplus, Public Surplus, GSA Auctions, Municibid, HiBid, Proxibid, BidSpotter, LiveAuctioneers, ShopGoodwill and eBay, alongside GovDeals. On those sites you get the panel (true cost, distance, watch, notes), result badges and filters, and the same dashboard. Bidding stays GovDeals-only: the new sites are "track only" and the extension refuses to schedule a bid on them.
+**How we got here:** A shared reading kit (`src/sites/generic.js`) reads each field from, in order, exact selectors, schema.org structured data, label text and meta tags, so adding a site is about 10 lines (its URL rules). Every site's URL rules were checked against real listing URLs from live search results.
+**Interesting facts:** eBay's user agreement bars automated access, so GavelHawk only reads eBay pages you open and never refreshes them in the background. Honest limit: the page-reading on the new sites is tested on synthetic pages only (one Municibid listing's labels were read live); real-world checks on each site are next.
+
 ## 2026-11-30 — The all-in-one auction dashboard
 **What's new:** A new Auctions dashboard: one table of every auction you've watched, bid on, won or lost, with instant keyword search, filters you can flip between "show only" and "hide" (site, status, category, tag, price, dates, distance), per-item hide, saved views like "Won this month", a stats strip with win rate and total spend, and CSV/JSON export.
 **How we got here:** Built a small search engine first (an inverted keyword index with prefix matching) as a pure, tested module, then the UI on top of it. Tested with 5,000 generated auctions: all 336 combinations of filter pairs, modes and toggles return exactly what a slow reference implementation returns.
@@ -98,7 +108,8 @@ low-stakes bid only with Brian's OK. Then M2: multi-site core. Web Store is not 
 - That a real bid has been placed.
 - That background outbid or saved-search alerts are proven in real use (verified offline only).
 - That it is on the Chrome Web Store.
-- That it supports any auction site besides GovDeals (multi-site is planned, not built).
+- That it fully supports sites besides GovDeals. Say: "tracks 10 more sites (watch, notes, true cost, distance), bidding on GovDeals only". The 10 adapters are built and unit-tested on synthetic pages; none has been checked end to end on the live site yet.
+- That it bids on, or sends background checks to, eBay (track only, pages you open).
 - That "seconds before close" bidding works reliably (fix in, final checks pending, M1.1).
 - That reading GovDeals account pages (My Bids / Won / Lost) works: built on a guessed layout, unverified.
 - That won/lost detection is exact: without the account page, "won" means high bidder at the last check.

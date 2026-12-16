@@ -19,8 +19,13 @@
     return fn();
   }
 
+  // Track-only sites (no tested bid flow yet) never get a bid click.
+  const canBid = !!site.capabilities?.bid;
+  const trackOnly = { ok: false, error: `GavelHawk tracks ${site.name} but doesn't bid there yet.` };
+
   // ---------- requests from the background worker ----------
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+    if (!canBid && ["placeBid", "checkBid", "armSnipe"].includes(msg.type)) { reply(trackOnly); return false; }
     if (msg.type === "scrapeListing") {
       waitFor(() => { const d = parseListing(); return d.price != null ? d : null; })
         .then((d) => reply(d || parseListing()));
@@ -269,14 +274,15 @@
       <label><input type="checkbox" data-k="hideTooFar" ${s.hideTooFar ? "checked" : ""}> Hide over ${s.maxMiles} mi</label>
       <label><input type="checkbox" data-k="hidePickupOnly" ${s.hidePickupOnly ? "checked" : ""}> Hide pickup-only</label>
       <span id="gh-hidden-count"></span>
-      <button id="gh-save-search">Save this search</button>`;
+      ${site.capabilities?.alerts ? `<button id="gh-save-search">Save this search</button>` : ""}`;
     document.body.appendChild(bar);
     bar.querySelectorAll("input[data-k]").forEach((cb) => (cb.onchange = async () => {
       const cur = await getSettings();
       await chrome.storage.local.set({ settings: { ...cur, [cb.dataset.k]: cb.checked } });
       decorateResults();
     }));
-    bar.querySelector("#gh-save-search").onclick = async () => {
+    const saveBtn = bar.querySelector("#gh-save-search");
+    if (saveBtn) saveBtn.onclick = async () => {
       const name = prompt("Name this search (e.g. Pickups under $5k):", document.title.slice(0, 40));
       if (!name) return;
       const max = parseFloat(prompt("Alert only under this price? (leave blank for any)", "")) || null;

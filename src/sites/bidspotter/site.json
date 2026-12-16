@@ -1,0 +1,10 @@
+{
+  "id": "bidspotter",
+  "name": "BidSpotter",
+  "matches": [
+    "https://*.bidspotter.com/*",
+    "https://*.bidspotter.co.uk/*"
+  ],
+  "hosts": [],
+  "pagehook": false
+}

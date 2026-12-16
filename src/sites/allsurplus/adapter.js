@@ -1,0 +1,19 @@
+// AllSurplus (Liquidity Services, same platform as GovDeals). Track only.
+// URLs verified from live search results (2026-12-15): /asset/<account>/<asset>,
+// with or without /en/. Selectors copied from the GovDeals adapter because the
+// two sites share a platform: UNVERIFIED on AllSurplus. If they miss, the kit
+// falls back to JSON-LD and label text.
+GHGeneric.site({
+  id: "allsurplus", name: "AllSurplus",
+  host: /(^|\.)allsurplus\.com$/i,
+  listing: /\/asset\/(\d+)\/(\d+)/i,
+  sel: {
+    title: "h1.product-title", price: "#currentBid", endsAt: ".product-details app-ux-timer",
+    location: "#lnkAssetDetailLocation", address: "#seller_information a[href*='maps.google']",
+    premium: "#lblBuyerPremium",
+    resultTitle: "a.link-click", resultPrice: "[name=pAssetCurrentBid], p.card-amount",
+    resultLocation: "[name=pAssetLocation], p.card-grey", resultEndsAt: "app-ux-timer"
+  },
+  verified: "live",
+  notes: "Same company as GovDeals; the shared selectors read listing and results pages live 2026-12-16."
+});

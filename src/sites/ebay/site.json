@@ -1,0 +1,12 @@
+{
+  "id": "ebay",
+  "name": "eBay",
+  "matches": [
+    "https://*.ebay.com/*",
+    "https://*.ebay.ca/*",
+    "https://*.ebay.co.uk/*",
+    "https://*.ebay.com.au/*"
+  ],
+  "hosts": [],
+  "pagehook": false
+}

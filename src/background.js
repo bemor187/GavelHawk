@@ -99,7 +99,9 @@ async function readPage(url, msg) {
 async function refreshWatchlist(onlyId) {
   await ready();
   const s = await getSettings();
-  const recs = (await GHStore.all()).filter((r) => (onlyId ? r.id === onlyId : GHLifecycle.needsRefresh(r)));
+  // Sites whose terms bar automated reading (alerts: false) are never opened in the background.
+  const recs = (await GHStore.all()).filter((r) => (onlyId ? r.id === onlyId : GHLifecycle.needsRefresh(r)) &&
+    GHSites.can(r.url, "alerts"));
   for (const it of recs) {
     const d = await readPage(it.url, { type: "scrapeListing" });
     if (!d) continue;
@@ -234,6 +236,7 @@ async function checkSearches(onlyId) {
   const s = await getSettings();
   for (const [id, srch] of Object.entries(searches)) {
     if (onlyId && id !== onlyId) continue;
+    if (!GHSites.can(srch.url, "alerts")) continue;
     const results = await readPage(srch.url, { type: "scrapeResults" });
     if (!results) continue;
     const seen = new Set(srch.seen || []);
@@ -456,6 +459,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         return { id };
       }
       case "scheduleBid": {
+        const site = GHSites.forUrl(msg.url);
+        if (!site?.capabilities?.bid || (msg.leadSec && !site.capabilities.snipe))
+          return { error: `GavelHawk can't schedule bids on ${site ? site.name : "this site"} yet (track only).` };
         const { bids = {} } = await local.get("bids");
         const id = "bid-" + Date.now();
         const leadSec = msg.leadSec && msg.endsAt ? +msg.leadSec : null;

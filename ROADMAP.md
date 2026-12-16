@@ -165,6 +165,13 @@ Check: test with 5,000 generated records; every filter combination returns corre
 
 **Exit:** owner uses it as his main view; v0.5.0.
 
+### M5/M6 status (2026-12-15)
+Track-only kit adapters built for AllSurplus, Public Surplus, GSA Auctions, Municibid, HiBid, Proxibid, BidSpotter,
+LiveAuctioneers, ShopGoodwill and eBay (`src/sites/generic.js`, one small folder per site). Site loop steps done per
+site: URL rules checked against live URLs (step 1 partly), synthetic fixtures for Municibid/HiBid/Public Surplus
+(step 2), adapter + unit tests (step 3). Step 4: one listing + one results page read live on every new site 2026-12-16 (see `HANDOFF.md`); more listings per site still to do.
+Not added yet: Purple Wave (item URL shape not confirmed), GovPlanet/IronPlanet, BidFTA, Ritchie Bros.
+
 ### M5: Second site, AllSurplus
 Same company as GovDeals (Liquidity Services), so likely the closest layout. Proves the adapter design.
 Run the site adapter loop. **Exit:** AllSurplus tracked and alerts working; bidding after owner approval; v0.6.0.

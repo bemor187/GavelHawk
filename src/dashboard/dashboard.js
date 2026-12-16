@@ -304,6 +304,8 @@ $("searchList").addEventListener("click", async (e) => {
 });
 $("searchForm").onsubmit = async (e) => {
   e.preventDefault();
+  if (GHSites.forUrl($("sUrl").value.trim()) && !GHSites.can($("sUrl").value.trim(), "alerts"))
+    return toast(GHSites.forUrl($("sUrl").value.trim()).name + "'s terms bar background checks, so saved-search alerts are off for it", true);
   if (!GHSites.forUrl($("sUrl").value.trim())) return toast("Paste a search URL from a supported site (" + GHSites.all().map((s) => s.name).join(", ") + ")", true);
   await send({ type: "saveSearch", search: { name: $("sName").value.trim(), url: $("sUrl").value.trim(), maxPrice: parseFloat($("sMax").value) || null } });
   e.target.reset();
@@ -326,6 +328,7 @@ $("bidForm").onsubmit = async (e) => {
   e.preventDefault();
   const url = $("bUrl").value.trim(), amount = parseFloat($("bAmt").value), when = new Date($("bWhen").value).getTime();
   if (!GHSites.isListingUrl(url)) return toast("Enter a listing URL from a supported site", true);
+  if (!GHSites.can(url, "bid")) return toast(`GavelHawk tracks ${GHSites.forUrl(url).name} but can't bid there yet`, true);
   if (!(when > Date.now())) return toast("Pick a future time", true);
   const rid = GHSites.recordId(url);
   const title = (rid && (await GHStore.get(rid))?.title) || "";

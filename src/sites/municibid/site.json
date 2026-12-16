@@ -1,0 +1,9 @@
+{
+  "id": "municibid",
+  "name": "Municibid",
+  "matches": [
+    "https://*.municibid.com/*"
+  ],
+  "hosts": [],
+  "pagehook": false
+}

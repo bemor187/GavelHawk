@@ -11,7 +11,21 @@
     "notifications"
   ],
   "host_permissions": [
+    "https://*.allsurplus.com/*",
+    "https://*.bidspotter.com/*",
+    "https://*.bidspotter.co.uk/*",
+    "https://*.ebay.com/*",
+    "https://*.ebay.ca/*",
+    "https://*.ebay.co.uk/*",
+    "https://*.ebay.com.au/*",
     "https://www.govdeals.com/*",
+    "https://*.gsaauctions.gov/*",
+    "https://*.hibid.com/*",
+    "https://*.liveauctioneers.com/*",
+    "https://*.municibid.com/*",
+    "https://*.proxibid.com/*",
+    "https://*.publicsurplus.com/*",
+    "https://*.shopgoodwill.com/*",
     "https://api.zippopotam.us/*"
   ],
   "background": {
@@ -35,6 +49,58 @@
   "content_scripts": [
     {
       "matches": [
+        "https://*.allsurplus.com/*"
+      ],
+      "js": [
+        "src/shared/cost.js",
+        "src/sites/registry.js",
+        "src/sites/generic.js",
+        "src/sites/allsurplus/adapter.js",
+        "src/content/content.js"
+      ],
+      "css": [
+        "src/content/content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.bidspotter.com/*",
+        "https://*.bidspotter.co.uk/*"
+      ],
+      "js": [
+        "src/shared/cost.js",
+        "src/sites/registry.js",
+        "src/sites/generic.js",
+        "src/sites/bidspotter/adapter.js",
+        "src/content/content.js"
+      ],
+      "css": [
+        "src/content/content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.ebay.com/*",
+        "https://*.ebay.ca/*",
+        "https://*.ebay.co.uk/*",
+        "https://*.ebay.com.au/*"
+      ],
+      "js": [
+        "src/shared/cost.js",
+        "src/sites/registry.js",
+        "src/sites/generic.js",
+        "src/sites/ebay/adapter.js",
+        "src/content/content.js"
+      ],
+      "css": [
+        "src/content/content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
         "https://www.govdeals.com/*"
       ],
       "js": [
@@ -50,7 +116,120 @@
       "js": [
         "src/shared/cost.js",
         "src/sites/registry.js",
+        "src/sites/generic.js",
         "src/sites/govdeals/adapter.js",
+        "src/content/content.js"
+      ],
+      "css": [
+        "src/content/content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.gsaauctions.gov/*"
+      ],
+      "js": [
+        "src/shared/cost.js",
+        "src/sites/registry.js",
+        "src/sites/generic.js",
+        "src/sites/gsaauctions/adapter.js",
+        "src/content/content.js"
+      ],
+      "css": [
+        "src/content/content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.hibid.com/*"
+      ],
+      "js": [
+        "src/shared/cost.js",
+        "src/sites/registry.js",
+        "src/sites/generic.js",
+        "src/sites/hibid/adapter.js",
+        "src/content/content.js"
+      ],
+      "css": [
+        "src/content/content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.liveauctioneers.com/*"
+      ],
+      "js": [
+        "src/shared/cost.js",
+        "src/sites/registry.js",
+        "src/sites/generic.js",
+        "src/sites/liveauctioneers/adapter.js",
+        "src/content/content.js"
+      ],
+      "css": [
+        "src/content/content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.municibid.com/*"
+      ],
+      "js": [
+        "src/shared/cost.js",
+        "src/sites/registry.js",
+        "src/sites/generic.js",
+        "src/sites/municibid/adapter.js",
+        "src/content/content.js"
+      ],
+      "css": [
+        "src/content/content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.proxibid.com/*"
+      ],
+      "js": [
+        "src/shared/cost.js",
+        "src/sites/registry.js",
+        "src/sites/generic.js",
+        "src/sites/proxibid/adapter.js",
+        "src/content/content.js"
+      ],
+      "css": [
+        "src/content/content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.publicsurplus.com/*"
+      ],
+      "js": [
+        "src/shared/cost.js",
+        "src/sites/registry.js",
+        "src/sites/generic.js",
+        "src/sites/publicsurplus/adapter.js",
+        "src/content/content.js"
+      ],
+      "css": [
+        "src/content/content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.shopgoodwill.com/*"
+      ],
+      "js": [
+        "src/shared/cost.js",
+        "src/sites/registry.js",
+        "src/sites/generic.js",
+        "src/sites/shopgoodwill/adapter.js",
         "src/content/content.js"
       ],
       "css": [
