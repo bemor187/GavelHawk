@@ -6,17 +6,17 @@ A Chrome extension that cuts the time you spend on online auctions: [GovDeals](h
 
 | Site | Watch, notes, true cost, distance | Background alerts | Timed bids | How far it's checked |
 |---|---|---|---|---|
-| GovDeals | ✅ | ✅ | ✅ | Live (2026-11-20) |
-| AllSurplus | ✅ | ✅ | — | URLs live; page selectors borrowed from GovDeals (same company), not yet seen live |
-| Public Surplus | ✅ | ✅ | — | URLs live; reads by labels |
-| GSA Auctions | ✅ | ✅ | — | URLs live; reads by labels |
-| Municibid | ✅ | ✅ | — | URLs and listing labels live (one listing) |
-| HiBid | ✅ | ✅ | — | URLs live; reads by labels / structured data |
-| Proxibid | ✅ | ✅ | — | URLs live; reads by labels / structured data |
-| BidSpotter | ✅ | ✅ | — | URLs live; reads by labels / structured data |
-| LiveAuctioneers | ✅ | ✅ | — | URLs live; reads by labels / structured data |
-| ShopGoodwill | ✅ | ✅ | — | URLs live; reads by labels / structured data |
-| eBay | ✅ (pages you open) | Off: eBay's terms bar automated access | — | URLs live |
+| GovDeals | ✅ | ✅ | ✅ | Live (2026-11-20; re-read 2026-12-16) |
+| AllSurplus | ✅ | ✅ | — | Live read 2026-12-16 (listing + results) |
+| Public Surplus | ✅ | ✅ | — | Live read 2026-12-16 (listing + results) |
+| GSA Auctions | ✅ | ✅ | — | Live read 2026-12-16 (listing + results; GSA charges no premium) |
+| Municibid | ✅ | ✅ | — | Live read 2026-12-16 (listing + results) |
+| HiBid | ✅ | ✅ | — | Live read 2026-12-16 (listing + results) |
+| Proxibid | ✅ | ✅ | — | Live read 2026-12-16 (lot + cards; cards show no end time; a lot's time is the sale start) |
+| BidSpotter | ✅ | ✅ | — | Live read 2026-12-16 (listing + results) |
+| LiveAuctioneers | ✅ | ✅ | — | Live read 2026-12-16 (listing + results; time is the live sale start) |
+| ShopGoodwill | ✅ | ✅ | — | Live read 2026-12-16 (listing + results) |
+| eBay | ✅ (pages you open) | Off: eBay's terms bar automated access | — | Live read 2026-12-16 (listing + results) |
 
 "Track only" sites never get a bid click: GavelHawk refuses to schedule a bid there until that site's bid flow passes a dry run and an approved live bid. On sites other than GovDeals, fields the page doesn't show clearly stay blank rather than guessed. If a site reads wrong, its exact selectors go in `src/sites/<site>/adapter.js`.
 

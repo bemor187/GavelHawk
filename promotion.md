@@ -24,6 +24,11 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-12-16 — Eleven sites, read on the real pages
+**What's new:** Every supported site was checked on its real listing and search pages, logged out and read only. Six sites had gaps (missing end times, prices, locations or premiums) and all are fixed.
+**How we got here:** Loaded each site's adapter into a real page and compared what it read with what the page showed, then fixed the shared reader and added exact selectors where needed.
+**Interesting facts:** Auction sites write times many ways: "Saturday, December 19 | 8:00 AM Eastern", "Time Left: 12 days 5 hours", "1 Day Left", or a date-only tag next to the real time. Some sites' structured data even carries a placeholder midnight end time.
+
 ## 2026-12-15 — From one site to eleven
 **What's new:** GavelHawk now recognises listings and search pages on AllSurplus, Public Surplus, GSA Auctions, Municibid, HiBid, Proxibid, BidSpotter, LiveAuctioneers, ShopGoodwill and eBay, alongside GovDeals. On those sites you get the panel (true cost, distance, watch, notes), result badges and filters, and the same dashboard. Bidding stays GovDeals-only: the new sites are "track only" and the extension refuses to schedule a bid on them.
 **How we got here:** A shared reading kit (`src/sites/generic.js`) reads each field from, in order, exact selectors, schema.org structured data, label text and meta tags, so adding a site is about 10 lines (its URL rules). Every site's URL rules were checked against real listing URLs from live search results.
