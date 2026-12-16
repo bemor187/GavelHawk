@@ -150,6 +150,8 @@
   // apart. Same reading as GHParseUtil.byLabel, plus the wrapper walk.
   function* candidates(pat, root) {
     const strip = (t) => t.replace(new RegExp("^.*?" + pat.source + "\\s*:?", "i"), "").trim();
+    // a neighbour that is only the label again ("Ends in" twice) holds no value
+    const valueIn = (t) => !!t && !!t.replace(new RegExp(pat.source, "gi"), "").replace(/[\s:]/g, "");
     const els = [...root.querySelectorAll("dt, th, label, span, div, p, strong, b, h3, h4, h5, h6, li")];
     const hits = els.filter((el) => { const t = text(el); return t.length <= 60 && pat.test(t) && ![...el.children].some((c) => pat.test(text(c))); });
     for (const el of hits) {
@@ -158,13 +160,13 @@
       let n = el;
       for (let i = 0; i < 4 && n && n !== root; i++) {
         const sib = n.nextElementSibling;
-        if (sib && text(sib) && !pat.test(text(sib))) yield text(sib);
+        if (sib && valueIn(text(sib))) yield text(sib);
         const p = n.parentElement;
         if (!p || p === root) break;
         const pt = text(p);
         if (pt.length > 200) break;
         const rest = pt.replace(t, "").trim();
-        if (rest && !pat.test(rest)) yield rest;
+        if (valueIn(rest)) yield rest;
         n = p;
       }
     }
