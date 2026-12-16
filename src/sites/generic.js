@@ -6,20 +6,45 @@
 // Contract: src/sites/adapter-contract.md ("Kit adapters").
 (function () {
   if (globalThis.GHGeneric) return;
-  const { text, num, zipIn, byLabel, pageHas } = GHParseUtil;
+  const { text, num, zipIn, pageHas } = GHParseUtil;
 
   // ---------- dates ----------
   const TZ = { EST: "-0500", EDT: "-0400", CST: "-0600", CDT: "-0500", MST: "-0700", MDT: "-0600",
     PST: "-0800", PDT: "-0700", AKST: "-0900", AKDT: "-0800", HST: "-1000",
-    ET: "-0500", CT: "-0600", MT: "-0700", PT: "-0800",
     UTC: "+0000", GMT: "+0000", BST: "+0100", CET: "+0100", CEST: "+0200",
     AEST: "+1000", AEDT: "+1100" };
+  // "ET", "Central", "Pacific Time" name no season, so their offset depends
+  // on the date: standard offset in hours, then US daylight time is applied.
+  const US_ZONE = { ET: -5, EASTERN: -5, CT: -6, CENTRAL: -6, MT: -7, MOUNTAIN: -7, PT: -8, PACIFIC: -8 };
   const UNIT = { d: 864e5, h: 36e5, m: 6e4, s: 1e3 };
+  const MONTH = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b/i;
+
+  // US daylight time: second Sunday of March 2 AM to first Sunday of November 2 AM, local.
+  function usDst(localMs) {
+    const d = new Date(localMs), y = d.getUTCFullYear();
+    const sunday = (m, nth) => { const first = new Date(Date.UTC(y, m, 1)).getUTCDay(); return 1 + ((7 - first) % 7) + 7 * (nth - 1); };
+    const start = Date.UTC(y, 2, sunday(2, 2), 2), end = Date.UTC(y, 10, sunday(10, 1), 2);
+    return localMs >= start && localMs < end;
+  }
+  function absolute(t) {
+    const m = t.match(/^(.*\S)\s+([A-Za-z]{1,9})(?:\s+time)?\.?$/i);
+    const zone = m && m[2].toUpperCase();
+    if (zone && US_ZONE[zone] != null) {
+      const local = Date.parse(m[1] + " GMT+0000");   // wall-clock time read as UTC
+      if (isNaN(local)) return null;
+      const off = US_ZONE[zone] + (usDst(local) ? 1 : 0);
+      return local - off * 36e5;
+    }
+    if (zone && TZ[zone]) t = m[1] + " GMT" + TZ[zone];
+    const ms = Date.parse(t);
+    return isNaN(ms) ? null : ms;
+  }
 
   // Absolute times ("Wednesday, January 24, 2024 10:17 AM ET",
-  // "21h50m(Nov 21, 2026 12:22 PM EST)", ISO) or, when there is no year in the
-  // text, a countdown ("2d 3h 15m", "1 day 4 hours") counted from now.
-  // Countdowns are only good to the smallest unit shown.
+  // "21h50m(Nov 21, 2026 12:22 PM EST)", "Saturday, December 19 | 8:00 AM Eastern",
+  // ISO) or, with no date at all, a countdown ("2d 3h 15m", "1 day 4 hours")
+  // counted from now. Countdowns are only good to the smallest unit shown.
+  // A date with no year is taken as the next such date (sites show this year's).
   function parseWhen(s, now = Date.now()) {
     if (s == null || s === "") return null;
     if (typeof s === "number") return s > 1e12 ? s : s * 1000;
@@ -27,13 +52,20 @@
     const par = t.match(/\(([^)]*\d{4}[^)]*)\)/);
     if (par) t = par[1].trim();
     if (/^\d{4}-\d{2}-\d{2}T/.test(t)) { const ms = Date.parse(t); return isNaN(ms) ? null : ms; }
-    if (/\b\d{4}\b/.test(t)) {
+    const hasYear = /\b\d{4}\b/.test(t);
+    if (hasYear || MONTH.test(t)) {
+      const mi = t.search(MONTH);
+      if (mi > 0) t = t.slice(mi);            // drop "Ends:", "Saturday," and the like before the month
       t = t.replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/i, "")
-        .replace(/(\d)(st|nd|rd|th)\b/gi, "$1").replace(/\s+at\s+/i, " ").replace(/[()]/g, "").trim();
-      const m = t.match(/^(.*\S)\s+([A-Za-z]{1,5})\.?$/);
-      if (m && TZ[m[2].toUpperCase()]) t = m[1] + " GMT" + TZ[m[2].toUpperCase()];
-      const ms = Date.parse(t);
-      return isNaN(ms) ? null : ms;
+        .replace(/(\d)(st|nd|rd|th)\b/gi, "$1").replace(/\s+at\s+/i, " ").replace(/[()|]/g, " ")
+        .replace(/\s+/g, " ").trim();
+      if (hasYear) return absolute(t);
+      // no year: put this year in after "Dec 16", and roll to next year if that is long past
+      const y = new Date(now).getUTCFullYear();
+      const withYear = (yr) => t.replace(MONTH, (md) => md.replace(/\.$/, "") + ", " + yr);
+      let ms = absolute(withYear(y));
+      if (ms != null && ms < now - 180 * 864e5) ms = absolute(withYear(y + 1));
+      return ms;
     }
     let ms = 0, hit = false;
     for (const [, n, u] of t.matchAll(/(\d+)\s*(d|days?|h|hrs?|hours?|m|mins?|minutes?|s|secs?|seconds?)\b/gi)) {
@@ -99,33 +131,70 @@
     highBidder: [/you\s*are\s*(the\s*)?(current\s*)?high(est)?\s*bidder/i, /you('|’)re\s*(the\s*)?(high(est)?\s*bidder|winning)/i],
     pickupOnly: [/pick\s*-?\s*up\s*only/i, /no\s*shipping/i, /shipping\s+is\s+not\s+available/i, /local\s*pick\s*-?\s*up\s*only/i]
   };
-  const MONEY = /(US\s?\$|CA\s?\$|C\$|A\$|\$|USD|CAD|£|€)\s*[\d,]+(\.\d+)?/;
+  // "$40", "USD 40.00", "CA $40" and "310 USD" (BidSpotter puts the code after).
+  const MONEY = /(US\s?\$|CA\s?\$|C\$|A\$|\$|USD|CAD|£|€)\s*[\d,]+(\.\d+)?|[\d,]+(\.\d+)?\s*(USD|CAD|GBP|EUR|AUD)\b/;
   const currencyOf = (s) => /CAD|CA\s?\$|C\$/.test(s) ? "CAD" : /£|GBP/.test(s) ? "GBP" : /€|EUR/.test(s) ? "EUR" :
     /A\$|AUD/.test(s) ? "AUD" : null;
   const priceOf = (s) => {
     if (s == null || s === "") return null;
     if (/^\s*free\s*$/i.test(s)) return 0;
     const m = String(s).match(MONEY);
-    return m ? num(m[0].replace(/^[^\d$]*\$?|USD|CAD/g, "")) : num(s);
+    return m ? num(m[0].replace(/^[^\d$]*\$?|USD|CAD|GBP|EUR|AUD/g, "")) : num(s);
   };
-  // byLabel, then table cells ("<td>Location: Tucson, AZ</td>"), which byLabel doesn't scan.
-  function label(patterns, root = document) {
-    const v = byLabel(patterns, root);
-    if (v) return v;
-    const cells = root.querySelectorAll("td, dd, th, dt");
-    for (const pat of patterns) {
-      for (const el of cells) {
-        const t = text(el);
-        if (t.length > 120 || !pat.test(t)) continue;
-        const after = t.replace(new RegExp("^.*?" + pat.source + "\\s*:?", "i"), "").trim();
-        if (after) return after;
-        const sib = el.nextElementSibling;
-        if (sib && text(sib)) return text(sib);
+  // Only a figure marked as money: "1 BID" or a lot number is no price.
+  const moneyIn = (s) => { const m = String(s || "").match(MONEY); return m ? priceOf(m[0]) : null; };
+  // Every value a label could point at, best first: text after the label in
+  // the same element ("Current Bid: $40"), the next element, the rest of the
+  // parent, then up to three wrappers out ("<div><strong>Current bid</strong>
+  // </div><div>310 USD</div>"), then table cells, which hold label and value
+  // apart. Same reading as GHParseUtil.byLabel, plus the wrapper walk.
+  function* candidates(pat, root) {
+    const strip = (t) => t.replace(new RegExp("^.*?" + pat.source + "\\s*:?", "i"), "").trim();
+    const els = [...root.querySelectorAll("dt, th, label, span, div, p, strong, b, h3, h4, h5, h6, li")];
+    const hits = els.filter((el) => { const t = text(el); return t.length <= 60 && pat.test(t) && ![...el.children].some((c) => pat.test(text(c))); });
+    for (const el of hits) {
+      const t = text(el), after = strip(t);
+      if (after) yield after;
+      let n = el;
+      for (let i = 0; i < 4 && n && n !== root; i++) {
+        const sib = n.nextElementSibling;
+        if (sib && text(sib) && !pat.test(text(sib))) yield text(sib);
+        const p = n.parentElement;
+        if (!p || p === root) break;
+        const pt = text(p);
+        if (pt.length > 200) break;
+        const rest = pt.replace(t, "").trim();
+        if (rest && !pat.test(rest)) yield rest;
+        n = p;
       }
+    }
+    for (const el of root.querySelectorAll("td, dd, th, dt")) {
+      const t = text(el);
+      if (t.length > 120 || !pat.test(t)) continue;
+      const after = strip(t);
+      if (after) yield after;
+      const sib = el.nextElementSibling;
+      if (sib && text(sib)) yield text(sib);
+    }
+  }
+  // First value, by pattern order, that read() accepts (read returns null to
+  // pass): a "Current bid" label beside "1 BID" is skipped for the next one.
+  function label(patterns, root = document, read = (v) => v) {
+    for (const pat of patterns) {
+      for (const v of candidates(pat, root)) { const r = read(v); if (r != null && r !== "") return r; }
     }
     return null;
   }
   const pctOf = (s) => { const m = String(s || "").match(/(\d+(\.\d+)?)\s*%/); return m ? +m[1] : null; };
+  // "Buyer's Premium of 10.5% will be added" in a terms paragraph.
+  const premiumInText = () => {
+    const m = (document.body ? document.body.innerText : "").match(/buyer('|’)?s?\s*(premium|fee)[^%\n]{0,40}?(\d+(\.\d+)?)\s*%/i);
+    return m ? +m[3] : null;
+  };
+  const isMoneyOnly = (s) => !!s && MONEY.test(s) && !String(s).replace(MONEY, "").replace(/[^A-Za-z]/g, "");
+  // "1 Day Left", "Ends in 2h 31m", "Time remaining: 5 hrs" anywhere in a card.
+  const LEFT = /(?:ends\s*in|time\s*(?:left|remaining)\s*:?)?\s*((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b[\s,]*)+)(?:left|remaining)?/i;
+  const leftIn = (s) => { const m = String(s || "").match(LEFT); return m && /left|remaining|ends\s*in/i.test(m[0]) ? m[1] : null; };
   // An element's machine-readable time if it has one, else its text.
   const timeOf = (el) => el ? (el.getAttribute("datetime") || el.getAttribute("data-end") ||
     el.getAttribute("data-end-time") || el.getAttribute("data-countdown") || text(el)) : null;
@@ -151,25 +220,36 @@
     const isListingUrl = (url) => matches(url) && !!keyOf(url);
     const listingKey = (url) => (matches(url) ? keyOf(url) : null);
     const q = (s, root = document) => (s ? root.querySelector(s) : null);
+    // "Lot title | Live and Online Auctions on HiBid.com" -> "Lot title"
+    const siteWord = cfg.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const stripSite = (s) => {
+      if (!s) return s;
+      const parts = String(s).split(/\s+[|–—-]\s+/);
+      while (parts.length > 1 && parts[parts.length - 1].toLowerCase().replace(/[^a-z0-9]/g, "").includes(siteWord)) parts.pop();
+      return parts.join(" | ");
+    };
 
     function parseListing() {
       const ld = fromLd();
-      const priceText = text(q(sel.price)) || label(L.price);
       const priceEl = q(sel.price);
+      const priceText = text(priceEl) || label(L.price);
       const endsEl = q(sel.endsAt);
       const locText = text(q(sel.location)) || ld.location || label(L.location);
       const addrText = text(q(sel.address)) || "";
       const premEl = q(sel.premium);
-      const premium = premEl ? (parseFloat(premEl.getAttribute("data-value")) || pctOf(text(premEl))) : pctOf(label(L.premium));
-      let price = priceOf(priceEl && (priceEl.getAttribute("title") || "") || priceText);
-      if (price == null) price = ld.price ?? priceOf(meta("product:price:amount"));
-      const title = text(q(sel.title)) || ld.title || meta("og:title") || text(document.querySelector("h1")) || document.title;
+      const premium = premEl ? (parseFloat(premEl.getAttribute("data-value")) || pctOf(text(premEl)))
+        : (label(L.premium, document, pctOf) ?? premiumInText());
+      // The page's own item first (selector, then JSON-LD), labels last: a
+      // "Current bid" label may belong to a similar-items strip lower down.
+      let price = priceEl ? priceOf(priceEl.getAttribute("title") || text(priceEl)) : null;
+      if (price == null) price = ld.price ?? label(L.price, document, moneyIn) ?? priceOf(meta("product:price:amount"));
+      const title = text(q(sel.title)) || ld.title || stripSite(meta("og:title")) || text(document.querySelector("h1")) || stripSite(document.title);
       return {
         url: location.href.split("#")[0],
         title: String(title).trim().slice(0, 140),
         price,
         currency: ld.currency || currencyOf(priceText || "") || meta("product:price:currency") || "USD",
-        endsAt: parseWhen(timeOf(endsEl)) ?? ld.endsAt ?? parseWhen(label(L.endsAt)),
+        endsAt: parseWhen(timeOf(endsEl)) ?? ld.endsAt ?? label(L.endsAt, document, (v) => parseWhen(v)),
         location: locText ? String(locText).split("\n")[0].trim().slice(0, 80) : null,
         // ZIPs only from address/location lines: lot numbers look like ZIPs.
         zip: zipIn(addrText) || ld.zip || zipIn(locText || ""),
@@ -212,11 +292,13 @@
         out.set(card, {
           card,
           url: a.href.split("#")[0],
-          title: ((titleEl && (titleEl.getAttribute("title") || text(titleEl))) ||
-            text(card.querySelector("h2,h3,h4,h5")) || linkText).trim().slice(0, 140),
-          price: priceEl ? priceOf(priceEl.getAttribute("title") || text(priceEl)) : priceOf((t.match(MONEY) || [])[0]),
+          title: [titleEl && (titleEl.getAttribute("title") || text(titleEl)),
+            text(card.querySelector("h2,h3,h4,h5")), linkText, ...t.split("\n")]
+            .map((x) => String(x || "").trim()).find((x) => x && !isMoneyOnly(x))?.slice(0, 140) || "",
+          price: priceEl ? priceOf(priceEl.getAttribute("title") || text(priceEl)) : moneyIn(t),
           currency: currencyOf(t) || "USD",
-          endsAt: parseWhen(timeOf(q(sel.resultEndsAt, card))) ?? parseWhen(label(L.endsAt, card)),
+          endsAt: parseWhen(timeOf(q(sel.resultEndsAt, card))) ?? label(L.endsAt, card, (v) => parseWhen(v)) ??
+            parseWhen(leftIn(t)),
           location: loc ? loc.split("\n")[0].trim().slice(0, 80) : null,
           zip: loc ? zipIn(loc) : null,
           pickupOnly: L.pickupOnly.some((p) => p.test(t))
@@ -239,5 +321,5 @@
     });
   }
 
-  globalThis.GHGeneric = { site, parseWhen, fromLd, ldNodes, meta, priceOf, pctOf, LABELS };
+  globalThis.GHGeneric = { site, parseWhen, fromLd, ldNodes, meta, priceOf, pctOf, moneyIn, LABELS };
 })();

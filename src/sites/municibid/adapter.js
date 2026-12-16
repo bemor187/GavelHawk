@@ -8,7 +8,13 @@ GHGeneric.site({
   id: "municibid", name: "Municibid",
   host: /(^|\.)municibid\.com$/i,
   listing: /\/listing\/(?:details\/)?(\d+)/i,
+  sel: {
+    // browse/search rows, checked live 2026-12-16
+    card: "article.listing-row",
+    resultTitle: ".listing-row__title",
+    resultLocation: ".listing-row__where span"        // "Hawley, PA" (the seller name follows)
+  },
   labels: { endsAt: [/end\s*date/i] },
-  verified: "labels",
-  notes: "Labels checked on one live listing; bid box not looked at."
+  verified: "live",
+  notes: "Listing and browse pages read live 2026-12-16; bid box not looked at."
 });

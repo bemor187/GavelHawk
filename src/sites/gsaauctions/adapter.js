@@ -6,6 +6,15 @@ GHGeneric.site({
   id: "gsaauctions", name: "GSA Auctions",
   host: /(^|\.)gsaauctions\.gov$/i,
   listing: /\/auctions\/(?:preview|details?)\/(\d+)/i,
-  labels: { endsAt: [/close\s*date/i] },
-  verified: "url-only"
+  sel: {
+    // checked live 2026-12-16; the search page's class names carry build
+    // hashes ("_dateValue_bah3i_1635"), so match on the stable part only
+    location: "a.text-primary.text-semibold.text-no-wrap",   // "BATTLE CREEK, MI"
+    resultEndsAt: "[class*='_dateValue_']",           // "Dec 16 12:00 PM CT"
+    resultPrice: "[class*='_bidAmount_']",
+    resultLocation: "[class*='_location_']"           // "BATTLE CREEK, MI 49037"
+  },
+  labels: { endsAt: [/close\s*date/i, /closing\s*time/i] },
+  verified: "live",
+  notes: "Read live 2026-12-16. Times show no year; the next such date is assumed."
 });

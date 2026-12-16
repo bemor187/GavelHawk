@@ -6,5 +6,11 @@ GHGeneric.site({
   id: "publicsurplus", name: "Public Surplus",
   host: /(^|\.)publicsurplus\.com$/i,
   listing: /\/auction\/view\?(?:[^#]*&)?auc=(\d+)/i,
-  verified: "url-only"
+  sel: {
+    // checked live 2026-12-16
+    title: ".nav-sub-head .text-wrap",                // "Auction #4146013 - 2012 Dodge Avenger 4 Door"
+    endsAt: ".auction-time_left"                      // "Time Left: 12 days 5 hours"
+  },
+  verified: "live",
+  notes: "Read live 2026-12-16. Buyer's premium is read from the terms text."
 });

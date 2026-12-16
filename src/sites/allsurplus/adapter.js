@@ -14,6 +14,6 @@ GHGeneric.site({
     resultTitle: "a.link-click", resultPrice: "[name=pAssetCurrentBid], p.card-amount",
     resultLocation: "[name=pAssetLocation], p.card-grey", resultEndsAt: "app-ux-timer"
   },
-  verified: "url-only",
-  notes: "Same company as GovDeals; selectors assumed shared, not yet seen live."
+  verified: "live",
+  notes: "Same company as GovDeals; the shared selectors read listing and results pages live 2026-12-16."
 });

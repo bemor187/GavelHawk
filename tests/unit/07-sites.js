@@ -89,6 +89,13 @@ module.exports = ({ test, assert, loadPage, loadScripts }) => {
     assert.equal(G.parseWhen("2d 3h", now), now + (2 * 24 + 3) * 3600e3);
     assert.equal(G.parseWhen("1 day 4 hours 5 minutes", now), now + (28 * 60 + 5) * 60e3);
     assert.equal(G.parseWhen("03:14:22", now), now + (3 * 3600 + 14 * 60 + 22) * 1000);
+    // seen live 2026-12-16: no year, "|" between date and time, zone words, US daylight time
+    const dec = Date.UTC(2026, 11, 16, 12, 30);
+    assert.equal(G.parseWhen("Saturday, December 19 | 8:00 AM Eastern", dec), Date.UTC(2026, 11, 19, 13));
+    assert.equal(G.parseWhen("Dec 16 12:00 PM CT", dec), Date.UTC(2026, 11, 16, 18));
+    assert.equal(G.parseWhen("Jan 3 9:00 AM PT", dec), Date.UTC(2027, 0, 3, 17));     // next year, not last January
+    assert.equal(G.parseWhen("July 4, 2026 1:00 PM ET"), Date.UTC(2026, 6, 4, 17));   // EDT in summer
+    assert.equal(G.parseWhen("Time Left: 12 days 5 hours", dec), dec + (12 * 24 + 5) * 3600e3);
     assert.equal(G.parseWhen("soon"), null);
     assert.equal(G.parseWhen(""), null);
   });
@@ -129,5 +136,25 @@ module.exports = ({ test, assert, loadPage, loadScripts }) => {
     assert.equal(r[1].price, 35);
     assert.equal(r[1].zip, null);
     assert.equal(r[1].pickupOnly, true);
+  });
+  test("labels beside a wrapper, price codes after the number, premium in prose (BidSpotter-style)", () => {
+    const { A } = page("bidspotter/lot.html",
+      "https://www.bidspotter.com/en-us/auction-catalogues/x/catalogue-id-x1/lot-4e5d47ac-6aa7-41ef-8f39-b2d80163dd6e", "bidspotter");
+    const before = Date.now();
+    const d = A.parseListing();
+    assert.equal(d.price, 310);                     // not the $3,000 of a similar lot, not "1 BID"
+    assert.equal(d.premiumPct, 18.5);
+    assert.equal(d.location, "Muskegon, Michigan");
+    assert.ok(d.endsAt >= before + (2 * 60 + 31) * 60e3 && d.endsAt < before + (2 * 60 + 32) * 60e3);
+  });
+
+  test("results: a price-only heading is no title; time left read from the card", () => {
+    const { A } = page("liveauctioneers/results.html", "https://www.liveauctioneers.com/c/lighting/", "liveauctioneers");
+    const before = Date.now();
+    const r = A.parseResults();
+    assert.deepEqual(Array.from(r, (x) => x.title), ["Brass Lamp", "Oak Chair"]);
+    assert.deepEqual(Array.from(r, (x) => x.price), [75, 40]);
+    assert.ok(r[0].endsAt >= before + 864e5 && r[0].endsAt < before + 864e5 + 60e3);
+    assert.ok(r[1].endsAt >= before + 190 * 60e3 && r[1].endsAt < before + 191 * 60e3);
   });
 };
