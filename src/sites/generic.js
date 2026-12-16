@@ -198,8 +198,16 @@
   const LEFT = /(?:ends\s*in|time\s*(?:left|remaining)\s*:?)?\s*((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b[\s,]*)+)(?:left|remaining)?/i;
   const leftIn = (s) => { const m = String(s || "").match(LEFT); return m && /left|remaining|ends\s*in/i.test(m[0]) ? m[1] : null; };
   // An element's machine-readable time if it has one, else its text.
-  const timeOf = (el) => el ? (el.getAttribute("datetime") || el.getAttribute("data-end") ||
-    el.getAttribute("data-end-time") || el.getAttribute("data-countdown") || text(el)) : null;
+  // A date-only datetime ("2026-12-17") would read as midnight UTC, so the
+  // element's own text wins when it has more (LiveAuctioneers).
+  const timeOf = (el) => {
+    if (!el) return null;
+    const dt = el.getAttribute("datetime");
+    const t = text(el);
+    if (dt && /^\d{4}-\d{2}-\d{2}$/.test(dt.trim()) && /\d:\d\d/.test(t)) return t;
+    return dt || el.getAttribute("data-end") || el.getAttribute("data-end-time") ||
+      el.getAttribute("data-countdown") || t;
+  };
 
   // ---------- build an adapter from a small site description ----------
   // cfg: { id, name, host: RegExp (hostname), listing: RegExp (full URL; capture

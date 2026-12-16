@@ -157,4 +157,11 @@ module.exports = ({ test, assert, loadPage, loadScripts }) => {
     assert.ok(r[0].endsAt >= before + 864e5 && r[0].endsAt < before + 864e5 + 60e3);
     assert.ok(r[1].endsAt >= before + 190 * 60e3 && r[1].endsAt < before + 191 * 60e3);
   });
+
+  test("a date-only datetime gives way to the element's text (LiveAuctioneers)", () => {
+    const { A } = page("liveauctioneers/item.html", "https://www.liveauctioneers.com/item/249000001_brass-lamp", "liveauctioneers");
+    const d = A.parseListing();
+    assert.equal(new Date(d.endsAt).toISOString(), "2026-12-17T20:00:00.000Z");
+    assert.equal(d.price, 75);
+  });
 };
