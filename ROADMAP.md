@@ -189,6 +189,7 @@ Each site gets a row in the README support table showing which capabilities work
 - [x] **M8.3 Hide from future searches** (`searchHidden`), with an unhide list.
 - [x] **M8.4 Saved cross-site searches:** background checks alert on new lots that pass the filters.
 - [x] **M8.5 Bid from the dashboard:** seconds-before-close or set time, practice run, confirm step. GovDeals only.
+- [x] **M8.5b First-run hints:** getting-started card, one-site nudge, "+ Add" buttons on Search, popup site count.
 - [ ] **M8.6** Owner loads the branch and runs a search; check hidden-tab reads and alerts in real use.
 - [ ] **M8.7** GSA Auctions keyword search (its search page takes no keyword in the URL; the official
   api.gsa.gov GSA Auctions API is the likely route, needs an api.data.gov key from the owner).

@@ -22,6 +22,16 @@
   </header>
 
   <main>
+    <div id="welcome" class="welcome" hidden>
+      <div class="welcome-head"><b>Getting started with GavelHawk</b> <button id="welcomeClose" class="secondary small" title="Hide these tips. You can bring them back from Settings.">Got it</button></div>
+      <ol>
+        <li><b>Pick your sites.</b> Only GovDeals is on at first. Turn on the others you use in <a href="#settings">Settings</a>, or tap <b>+ Add</b> next to a site on <a href="#search">Search all sites</a>.</li>
+        <li><b>No account needed to search.</b> GavelHawk reads public listings while you're logged out. You only need an account on a site to bid there.</li>
+        <li><b>Set your home ZIP and travel distance</b> in <a href="#settings">Settings</a> so miles and pickup filters work.</li>
+        <li><b>Search, then save it.</b> Type what you want on <a href="#search">Search all sites</a>, filter the list, hide what you don't want, and press <b>Save this search</b> to get alerts for new items.</li>
+        <li><b>Bid.</b> Timed bids work on GovDeals for now. Be logged in to GovDeals and keep Chrome open when the bid fires. On other sites, open the lot and bid there.</li>
+      </ol>
+    </div>
     <section id="auctions">
       <h2>Auctions</h2>
       <div id="stats" class="stats"></div>
@@ -53,7 +63,9 @@
         <button type="button" id="xTabs" class="secondary">Open in tabs</button>
         <button type="button" id="xSave" class="secondary">Save this search</button>
       </form>
+      <div id="xNudge" class="nudge" hidden></div>
       <div id="xSites" class="xsites"></div>
+      <div id="xOff" class="xsites off" hidden></div>
       <p class="hint" id="xHint">Turn sites on in <a href="#settings">Settings</a>. Sites marked <i>in a tab</i> are read in a hidden tab that closes by itself; sites marked <i>you look</i> open in a normal tab because their terms bar automated reading.</p>
       <details class="filterbox" open><summary>Filters</summary>
         <div class="franges" id="xFilters">
@@ -120,7 +132,7 @@
     <section id="settings">
       <h2>Settings</h2>
       <h3>Your auction sites</h3>
-      <p class="hint">Turn on the sites you use. Only these get the GavelHawk panel, background checks and Search all sites. Changes save right away.</p>
+      <p class="hint">Turn on the sites you use. Only these get the GavelHawk panel, background checks and Search all sites. Changes save right away. You don't need an account on a site to search it; you only need one to bid there.</p>
       <div id="siteList" class="sitelist"></div>
       <h3>Cost and alerts</h3>
       <form id="settingsForm" class="grid">
@@ -144,6 +156,7 @@
         <label class="secondary filebtn">Import data <input id="import" type="file" accept="application/json" hidden></label>
         <button id="exportCsvAll" class="secondary">Export all as CSV</button>
         <label class="secondary filebtn">Import CSV <input id="importCsv" type="file" accept=".csv,text/csv" hidden></label>
+        <button id="showTips" class="secondary">Show getting-started tips</button>
       </div>
     </section>
   </main>

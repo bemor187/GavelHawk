@@ -509,6 +509,9 @@ $("checkNow").onclick = async (e) => {
 // The background runs the search and writes progress to
 // chrome.storage.session "xsearch"; this tab only filters and shows it.
 let xState = null, xHidden = {}, xChosen = null;   // xChosen: site ids ticked for the next search
+const X_TIP = { fetch: "Read in the background, no tab opens.", tab: "Read in a hidden tab that closes by itself.",
+  visible: "Opens in a normal tab for you to look at. Its terms bar automated reading, so GavelHawk doesn't read it.",
+  none: "No keyword search link: Search opens the site's own search page." };
 const X_STATUS = { waiting: "waiting", searching: "searching…", done: "", error: "couldn't read", opened: "opened in a tab",
   manual: "open site", "not-background": "you look", disabled: "off" };
 async function renderXSites() {
@@ -524,12 +527,33 @@ async function renderXSites() {
     if (r?.status === "done" && r.mode === "tab" && mode === "fetch") st += " (via tab)";
     const cls = r?.status === "error" ? "err" : r?.status === "done" ? "ok" : "";
     const link = r && !r.mode && r.url ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">open</a>` : "";
-    return `<label class="xsite"><input type="checkbox" data-xsite="${esc(site.id)}" ${chosen.has(site.id) ? "checked" : ""}>${esc(site.name)} <span class="st ${cls}" title="${esc(r?.error || "")}">${esc(st)}</span>${link}</label>`;
-  }).join("") : `<span class="hint">No sites turned on yet. Pick yours in <a href="#settings">Settings</a>.</span>`;
+    const tip = r?.error ? `Couldn't read it: ${r.error}` : X_TIP[mode || "none"];
+    return `<label class="xsite" title="${esc(tip)}"><input type="checkbox" data-xsite="${esc(site.id)}" ${chosen.has(site.id) ? "checked" : ""}>${esc(site.name)} <span class="st ${cls}">${esc(st)}</span>${link}</label>`;
+  }).join("") : `<span class="hint">No sites turned on yet. Tap <b>+ Add</b> on a site below, or pick yours in <a href="#settings">Settings</a>.</span>`;
+  // Sites that are off: one tap turns each on, so a new user isn't stuck with GovDeals only.
+  const off = GHSites.all().filter((x) => !s.enabledSites.includes(x.id)).sort((a, b) => a.name.localeCompare(b.name));
+  $("xOff").hidden = !off.length;
+  $("xOff").innerHTML = off.length ? `<span class="hint">Not searched (off):</span>` + off.map((site) =>
+    `<button type="button" class="xadd" data-xadd="${esc(site.id)}" title="Turn on ${esc(site.name)}: ${esc(siteNote(site))}">+ Add ${esc(site.name)}</button>`).join("") : "";
+  const nudge = $("xNudge");
+  nudge.hidden = sites.length > 1;
+  nudge.innerHTML = sites.length === 1
+    ? `You're only searching <b>${esc(sites[0].name)}</b>. GavelHawk starts with GovDeals on; tap <b>+ Add</b> on the sites below to search them too. No account is needed to search, only to bid.`
+    : sites.length === 0 ? `No sites are on. Tap <b>+ Add</b> on the sites below to search them.` : "";
   const sel = $("xSite"), cur = sel.value;
   sel.innerHTML = `<option value="">All</option>` + sites.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
   sel.value = sites.some((x) => x.id === cur) ? cur : "";
 }
+$("xOff").addEventListener("click", async (e) => {
+  const id = e.target.dataset.xadd;
+  if (!id) return;
+  const cur = await getSettings();
+  if (cur.enabledSites.includes(id)) return;
+  if (xChosen) xChosen = [...xChosen, id];   // keep a narrowed pick, and include the new site in it
+  await chrome.storage.local.set({ settings: { ...cur, enabledSites: [...cur.enabledSites, id] } });
+  const name = GHSites.byId(id).name, mode = GHSites.searchMode(id);
+  toast(`${name} on.${mode === "visible" ? " It opens in a normal tab when you search, because its terms bar automated reading." : mode ? "" : " It has no keyword search link, so Search opens its search page."}`);
+});
 $("xSites").addEventListener("change", (e) => {
   if (!e.target.dataset.xsite) return;
   xChosen = [...$("xSites").querySelectorAll("input[data-xsite]:checked")].map((c) => c.dataset.xsite);
@@ -631,10 +655,19 @@ async function initX() {
   renderX();
 }
 
+// ---------- getting-started tips ----------
+async function renderWelcome() {
+  const { tipsDismissed } = await chrome.storage.local.get("tipsDismissed");
+  $("welcome").hidden = !!tipsDismissed;
+}
+$("welcomeClose").onclick = () => chrome.storage.local.set({ tipsDismissed: true });
+$("showTips").onclick = async () => { await chrome.storage.local.remove("tipsDismissed"); location.hash = "#auctions"; scrollTo(0, 0); };
+
 // ---------- live updates ----------
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area === "session") { if (ch.xsearch) { xState = ch.xsearch.newValue || null; renderX(); } return; }
   if (ch.settings) { renderSiteList(); renderXSites(); }
+  if (ch.tipsDismissed) renderWelcome();
   if (ch.searchHidden) { xHidden = ch.searchHidden.newValue || {}; renderX(); }
   if (ch.storeRev || ch.settings) reload();
   if (ch.searches) renderSearches();
@@ -646,6 +679,6 @@ setInterval(render, 60000); // keep "time left" current
   customViews = (await chrome.storage.local.get("views")).views || {};
   renderViews();
   showTab(); loadSettings(); renderSearches(); renderBids(); renderSiteList();
-  initX();
+  initX(); renderWelcome();
   await loadAuctions();
 })();

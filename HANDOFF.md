@@ -74,6 +74,14 @@ Public Surplus search rows have no location, so distance is blank there. HiBid/B
 
 Next: owner loads the branch (M8.6). Then M8.7 (GSA).
 
+### First-run hints (2026-12-17, same branch)
+Owner loaded the branch unpacked and saw only GovDeals in Search all sites. Cause: `enabledSites` defaults to
+`["govdeals"]` (accounts and sign-ins play no part in searching). Added: a dismissable getting-started card on
+the dashboard (`tipsDismissed` in storage.local; Settings > Show getting-started tips brings it back), a nudge on
+Search all sites when one site or none is on, a "+ Add <site>" button for every site that is off, tooltips on site
+chips saying how each is read, and a popup line "Searching N of 11 sites. Add more sites" plus a Search all sites
+button. Checked in jsdom with a stub chrome API (not in real Chrome: the owner's Chrome wasn't connected).
+
 ## Multi-site run 2026-12-15 (Claude, branch `feat/multi-site-adapters`, PR open, not merged)
 
 - New `src/sites/generic.js` kit + 10 track-only adapters (AllSurplus, Public Surplus, GSA Auctions, Municibid, HiBid,

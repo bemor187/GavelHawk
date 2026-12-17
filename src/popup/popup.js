@@ -134,6 +134,21 @@ $("f").onsubmit = async (e) => {
   refresh();
 };
 $("dash").onclick = () => chrome.runtime.openOptionsPage();
+const dashUrl = (hash) => chrome.runtime.getURL("src/dashboard/dashboard.html") + hash;
+$("xsearch").onclick = () => chrome.tabs.create({ url: dashUrl("#search") });
+// Tell new users that only GovDeals is on at first, and where to add more.
+async function showSitesHint() {
+  const { settings } = await chrome.storage.local.get("settings");
+  const on = Array.isArray(settings?.enabledSites) && settings.enabledSites.length ? settings.enabledSites : ["govdeals"];
+  const total = GHSites.all().length, el = $("sitesHint");
+  el.textContent = "";
+  el.append(`Searching ${on.length} of ${total} sites. `);
+  if (on.length < total) {
+    const a = Object.assign(document.createElement("a"), { href: "#", textContent: "Add more sites" });
+    a.onclick = (e) => { e.preventDefault(); chrome.tabs.create({ url: dashUrl("#settings") }); };
+    el.append(a, ". No account needed to search.");
+  }
+}
 $("check").onclick = async (e) => {
   e.target.textContent = "Checking…";
   await send({ type: "checkNow" });
@@ -148,7 +163,7 @@ async function showLast() {
   el.className = "ends " + (/FAILED/.test(r.title) ? "bad" : "good");
 }
 $("dry").onchange = () => { $("submit").textContent = $("dry").checked ? "Schedule practice run" : "Schedule bid"; };
-chrome.storage.onChanged.addListener((ch) => { if (ch.bids) refresh(); if (ch.lastBidResult) showLast(); });
-refresh(); showLast();
+chrome.storage.onChanged.addListener((ch) => { if (ch.bids) refresh(); if (ch.lastBidResult) showLast(); if (ch.settings) showSitesHint(); });
+refresh(); showLast(); showSitesHint();
 // Exposed for tests (tests/e2e_snipe.py).
 globalThis.loadEnd = loadEnd;

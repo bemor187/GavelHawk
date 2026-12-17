@@ -82,3 +82,14 @@ tr.is-hidden { opacity: .55; }
 .sitelist .meta { color: var(--muted); font-size: 12px; }
 #bidForm .check { display: flex; align-items: center; gap: 6px; }
 #bidForm .check input { width: auto; flex: none; }
+
+[hidden] { display: none !important; }
+/* ---------- getting-started tips and search nudges ---------- */
+.welcome { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 12px; padding: 10px 16px; margin-bottom: 16px; font-size: 13px; }
+.welcome-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.welcome ol { margin: 8px 0 2px; padding-left: 20px; display: grid; gap: 4px; }
+.nudge { background: var(--card); border: 1px solid var(--line); border-left: 4px solid #e0a800; border-radius: 10px; padding: 8px 12px; margin: 6px 0; font-size: 13px; }
+.xsites.off { align-items: center; }
+.xsites.off .hint { margin: 0 4px 0 0; }
+.xadd { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--ink); cursor: pointer; width: auto; }
+.xadd:hover { border-style: solid; }
