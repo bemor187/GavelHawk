@@ -22,7 +22,7 @@
 <body>
   <h1>🦅 GavelHawk</h1>
   <form id="f">
-    <input id="url" placeholder="GovDeals listing URL" required>
+    <input id="url" placeholder="GovDeals listing URL" title="Timed bids work on GovDeals for now. Be logged in to GovDeals and keep Chrome open when the bid fires." required>
     <div id="ends" class="ends"></div>
     <div class="row">
       <input id="amount" type="number" min="1" step="1" placeholder="Bid $" required>
@@ -60,6 +60,10 @@
   </div>
   <div id="last" class="ends"></div>
   <hr>
+  <div id="sitesHint" class="ends"></div>
+  <div class="row">
+    <button id="xsearch" class="secondary" title="Search every site you've turned on from one list">Search all sites</button>
+  </div>
   <div class="row">
     <button id="dash" class="secondary">Open dashboard</button>
     <button id="check" class="secondary">Check now</button>

@@ -287,19 +287,33 @@ async function renderSearches() {
   const list = Object.values(searches);
   const n = list.reduce((a, x) => a + (x.newCount || 0), 0);
   $("newBadge").hidden = !n; $("newBadge").textContent = n;
-  $("searchList").innerHTML = list.length ? list.map((x) => `
+  $("searchList").innerHTML = list.length ? list.map((x) => x.kind === "cross" ? `
     <div class="card" data-id="${esc(x.id)}">
       <b>${esc(x.name)}</b>
-      <div class="meta">${x.maxPrice ? "Under " + money(x.maxPrice) + " · " : ""}${(x.seen || []).length} seen · checked ${ago(x.lastChecked)}</div>
-      <div class="row"><a href="${esc(x.url)}" target="_blank" rel="noopener"><button class="secondary small">Open</button></a>
+      <div class="meta">All your sites: "${esc(x.q)}"${x.filters?.maxPrice ? " · under " + money(x.filters.maxPrice) : ""}${x.newCount ? ` · <b>${x.newCount} new</b>` : ""} · checked ${ago(x.lastChecked)}</div>
+      <div class="row"><button class="secondary small run">Run now</button>
+      <button class="danger small rm">Delete</button></div>
+    </div>` : `
+    <div class="card" data-id="${esc(x.id)}">
+      <b>${esc(x.name)}</b>
+      <div class="meta">${esc(GHSites.forUrl(x.url)?.name || "")} · ${x.maxPrice ? "Under " + money(x.maxPrice) + " · " : ""}${(x.seen || []).length} seen · checked ${ago(x.lastChecked)}</div>
+      <div class="row"><a href="${/^https?:\/\//i.test(x.url || "") ? esc(x.url) : "#"}" target="_blank" rel="noopener"><button class="secondary small">Open</button></a>
       <button class="danger small rm">Delete</button></div>
     </div>`).join("") : `<div class="empty">No saved searches yet.</div>`;
 }
 $("searchList").addEventListener("click", async (e) => {
-  if (!e.target.classList.contains("rm")) return;
-  const id = e.target.closest(".card").dataset.id;
+  const card = e.target.closest(".card");
+  if (!card) return;
   const { searches = {} } = await chrome.storage.local.get("searches");
-  delete searches[id];
+  const x = searches[card.dataset.id];
+  if (e.target.classList.contains("run") && x) {
+    loadXFilters(x.filters || {}, x.siteIds);
+    $("xQ").value = x.q;
+    location.hash = "#search";
+    return runXSearch();
+  }
+  if (!e.target.classList.contains("rm")) return;
+  delete searches[card.dataset.id];
   await chrome.storage.local.set({ searches });
 });
 $("searchForm").onsubmit = async (e) => {
@@ -324,17 +338,49 @@ async function renderBids() {
 $("bidRows").addEventListener("click", async (e) => {
   if (e.target.classList.contains("rm")) await send({ type: "cancelBid", id: e.target.closest("tr").dataset.id });
 });
+// Bid form: N seconds before close (reads the exact close from the listing in
+// a hidden tab) or at a set time. The first press asks to confirm; a real bid
+// is only placed by the scheduled run, with you logged in.
+const bidHow = () => { const snipe = $("bHow").value === "snipe"; $("bLead").hidden = !snipe; $("bWhen").hidden = snipe; $("bWhen").required = !snipe; };
+$("bHow").onchange = bidHow;
+let bidConfirm = null;
+const resetBidBtn = () => { bidConfirm = null; $("bGo").textContent = "Schedule"; };
+$("bidForm").addEventListener("input", resetBidBtn);
 $("bidForm").onsubmit = async (e) => {
   e.preventDefault();
-  const url = $("bUrl").value.trim(), amount = parseFloat($("bAmt").value), when = new Date($("bWhen").value).getTime();
+  const url = $("bUrl").value.trim(), amount = parseFloat($("bAmt").value), dryRun = $("bDry").checked;
+  const snipe = $("bHow").value === "snipe", leadSec = Math.min(60, Math.max(3, parseInt($("bLead").value, 10) || 8));
   if (!GHSites.isListingUrl(url)) return toast("Enter a listing URL from a supported site", true);
-  if (!GHSites.can(url, "bid")) return toast(`GavelHawk tracks ${GHSites.forUrl(url).name} but can't bid there yet`, true);
-  if (!(when > Date.now())) return toast("Pick a future time", true);
+  if (!GHSites.can(url, "bid")) return toast(`GavelHawk tracks ${GHSites.forUrl(url).name} but can't bid there yet. Open the lot and bid on the site.`, true);
+  if (!(amount > 0)) return toast("Enter a bid amount", true);
+  const sig = JSON.stringify([url, amount, dryRun, snipe, leadSec, $("bWhen").value]);
+  if (bidConfirm !== sig) {
+    bidConfirm = sig;
+    $("bGo").textContent = dryRun ? "Confirm practice run" : `Confirm ${money(amount)} bid`;
+    return;
+  }
+  resetBidBtn();
   const rid = GHSites.recordId(url);
-  const title = (rid && (await GHStore.get(rid))?.title) || "";
-  await send({ type: "scheduleBid", url, amount, when, title });
-  e.target.reset();
+  let title = (rid && (await GHStore.get(rid))?.title) || "";
+  let res;
+  if (snipe) {
+    $("bGo").textContent = "Reading close time…"; $("bGo").disabled = true;
+    const end = await send({ type: "getEnd", url }).catch(() => null);
+    $("bGo").textContent = "Schedule"; $("bGo").disabled = false;
+    if (!end || !end.endsAt) return toast("Couldn't read when that auction closes. Try a set time instead.", true);
+    if (end.endsAt - leadSec * 1000 < Date.now() + 60000) return toast("That auction closes too soon to schedule.", true);
+    title = title || end.title || "";
+    res = await send({ type: "scheduleBid", url, amount, leadSec, endsAt: end.endsAt, title, dryRun });
+  } else {
+    const when = new Date($("bWhen").value).getTime();
+    if (!(when > Date.now())) return toast("Pick a future time", true);
+    res = await send({ type: "scheduleBid", url, amount, when, title, dryRun });
+  }
+  if (res?.error) return toast(res.error, true);
+  toast(dryRun ? "Practice run scheduled. It clicks nothing." : `Bid of ${money(amount)} scheduled.`);
+  e.target.reset(); $("bLead").value = 8; bidHow();
 };
+bidHow();
 
 // ---------- notes ----------
 async function renderNotes() {
@@ -358,6 +404,31 @@ $("noteList").addEventListener("click", async (e) => {
   const id = e.target.closest(".card").dataset.key;
   // Drop the note; drop the whole record if nothing else is kept on it.
   await GHStore.update(id, (r) => (!r ? undefined : r.watched || r.myBids.length ? { ...r, notes: "", notesUpdated: Date.now() } : null));
+});
+
+// ---------- settings: your auction sites (M8) ----------
+const MODE_NOTE = { fetch: "searched in the background", tab: "searched in a hidden tab", visible: "you look: opens a normal tab (terms bar automated reading)" };
+function siteNote(site) {
+  const m = GHSites.searchMode(site);
+  const search = m ? MODE_NOTE[m] : "no keyword search link: opens the site's search page";
+  const bid = site.capabilities?.bid ? "bidding from GavelHawk" : "bid on the site";
+  const alerts = site.capabilities?.alerts ? "" : " · no background checks";
+  return `${search} · ${bid}${alerts}`;
+}
+async function renderSiteList() {
+  const s = await getSettings();
+  $("siteList").innerHTML = GHSites.all().slice().sort((a, b) => a.name.localeCompare(b.name)).map((site) => `
+    <label><input type="checkbox" data-site="${esc(site.id)}" ${s.enabledSites.includes(site.id) ? "checked" : ""}>
+      <b>${esc(site.name)}</b><span class="meta">${esc(siteNote(site))}</span></label>`).join("");
+}
+$("siteList").addEventListener("change", async (e) => {
+  const id = e.target.dataset.site;
+  if (!id) return;
+  const cur = await getSettings();
+  const on = new Set(cur.enabledSites);
+  if (e.target.checked) on.add(id); else on.delete(id);
+  await chrome.storage.local.set({ settings: { ...cur, enabledSites: [...on] } });
+  toast(`${GHSites.byId(id).name} ${e.target.checked ? "on" : "off"}.`);
 });
 
 // ---------- settings ----------
@@ -434,8 +505,174 @@ $("checkNow").onclick = async (e) => {
   e.target.textContent = "Check now"; e.target.disabled = false;
 };
 
+// ---------- search all sites (M8) ----------
+// The background runs the search and writes progress to
+// chrome.storage.session "xsearch"; this tab only filters and shows it.
+let xState = null, xHidden = {}, xChosen = null;   // xChosen: site ids ticked for the next search
+const X_TIP = { fetch: "Read in the background, no tab opens.", tab: "Read in a hidden tab that closes by itself.",
+  visible: "Opens in a normal tab for you to look at. Its terms bar automated reading, so GavelHawk doesn't read it.",
+  none: "No keyword search link: Search opens the site's own search page." };
+const X_STATUS = { waiting: "waiting", searching: "searching…", done: "", error: "couldn't read", opened: "opened in a tab",
+  manual: "open site", "not-background": "you look", disabled: "off" };
+async function renderXSites() {
+  const s = await getSettings();
+  const sites = GHSites.all().filter((x) => s.enabledSites.includes(x.id)).sort((a, b) => a.name.localeCompare(b.name));
+  if (xChosen) xChosen = xChosen.filter((id) => s.enabledSites.includes(id));
+  const chosen = new Set(xChosen || sites.map((x) => x.id));
+  const run = xState?.sites || {};
+  $("xSites").innerHTML = sites.length ? sites.map((site) => {
+    const r = run[site.id], mode = GHSites.searchMode(site);
+    const how = { fetch: "", tab: "in a tab", visible: "you look" }[mode] ?? "open site";
+    let st = r ? (r.status === "done" ? `${r.count}` : X_STATUS[r.status] || r.status) : how;
+    if (r?.status === "done" && r.mode === "tab" && mode === "fetch") st += " (via tab)";
+    const cls = r?.status === "error" ? "err" : r?.status === "done" ? "ok" : "";
+    const link = r && !r.mode && r.url ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">open</a>` : "";
+    const tip = r?.error ? `Couldn't read it: ${r.error}` : X_TIP[mode || "none"];
+    return `<label class="xsite" title="${esc(tip)}"><input type="checkbox" data-xsite="${esc(site.id)}" ${chosen.has(site.id) ? "checked" : ""}>${esc(site.name)} <span class="st ${cls}">${esc(st)}</span>${link}</label>`;
+  }).join("") : `<span class="hint">No sites turned on yet. Tap <b>+ Add</b> on a site below, or pick yours in <a href="#settings">Settings</a>.</span>`;
+  // Sites that are off: one tap turns each on, so a new user isn't stuck with GovDeals only.
+  const off = GHSites.all().filter((x) => !s.enabledSites.includes(x.id)).sort((a, b) => a.name.localeCompare(b.name));
+  $("xOff").hidden = !off.length;
+  $("xOff").innerHTML = off.length ? `<span class="hint">Not searched (off):</span>` + off.map((site) =>
+    `<button type="button" class="xadd" data-xadd="${esc(site.id)}" title="Turn on ${esc(site.name)}: ${esc(siteNote(site))}">+ Add ${esc(site.name)}</button>`).join("") : "";
+  const nudge = $("xNudge");
+  nudge.hidden = sites.length > 1;
+  nudge.innerHTML = sites.length === 1
+    ? `You're only searching <b>${esc(sites[0].name)}</b>. GavelHawk starts with GovDeals on; tap <b>+ Add</b> on the sites below to search them too. No account is needed to search, only to bid.`
+    : sites.length === 0 ? `No sites are on. Tap <b>+ Add</b> on the sites below to search them.` : "";
+  const sel = $("xSite"), cur = sel.value;
+  sel.innerHTML = `<option value="">All</option>` + sites.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+  sel.value = sites.some((x) => x.id === cur) ? cur : "";
+}
+$("xOff").addEventListener("click", async (e) => {
+  const id = e.target.dataset.xadd;
+  if (!id) return;
+  const cur = await getSettings();
+  if (cur.enabledSites.includes(id)) return;
+  if (xChosen) xChosen = [...xChosen, id];   // keep a narrowed pick, and include the new site in it
+  await chrome.storage.local.set({ settings: { ...cur, enabledSites: [...cur.enabledSites, id] } });
+  const name = GHSites.byId(id).name, mode = GHSites.searchMode(id);
+  toast(`${name} on.${mode === "visible" ? " It opens in a normal tab when you search, because its terms bar automated reading." : mode ? "" : " It has no keyword search link, so Search opens its search page."}`);
+});
+$("xSites").addEventListener("change", (e) => {
+  if (!e.target.dataset.xsite) return;
+  xChosen = [...$("xSites").querySelectorAll("input[data-xsite]:checked")].map((c) => c.dataset.xsite);
+});
+const xNum = (id) => { const v = $(id).value; return v === "" || isNaN(+v) ? null : +v; };
+function readXFilters() {
+  return { minPrice: xNum("xPmin"), maxPrice: xNum("xPmax"), endsWithinH: xNum("xEnds"), maxMiles: xNum("xMiles"),
+    sites: $("xSite").value ? [$("xSite").value] : null, strict: $("xStrict").checked, hidePickupOnly: $("xPickup").checked,
+    hideUnknownMiles: $("xNoMiles").checked,
+    sort: $("xSort").value };
+}
+function loadXFilters(f, siteIds) {
+  const set = (id, v) => ($(id).value = v ?? "");
+  set("xPmin", f.minPrice); set("xPmax", f.maxPrice); set("xEnds", f.endsWithinH); set("xMiles", f.maxMiles);
+  $("xStrict").checked = f.strict !== false; $("xPickup").checked = !!f.hidePickupOnly; $("xNoMiles").checked = !!f.hideUnknownMiles;
+  if (f.sort) $("xSort").value = f.sort;
+  xChosen = siteIds && siteIds.length ? [...siteIds] : null;
+  renderXSites();
+}
+function xRowHtml(r) {
+  const s = settings, site = GHSites.byId(r.site);
+  const cost = r.price != null && s ? trueCost(r.price, s).total : null;
+  const hidden = !!(xHidden[r.id] || r.hidden);
+  const bid = GHSites.can(r.url, "bid") ? `<button class="small" data-x="bid">Bid</button>` : "";
+  return `<tr data-id="${esc(r.id)}" class="${hidden ? "is-hidden" : ""}">
+    <td>${esc(site?.name || r.site)}</td>
+    <td class="title"><a href="${/^https?:\/\//i.test(r.url || "") ? esc(r.url) : "#"}" target="_blank" rel="noopener">${esc(r.title || r.url)}</a></td>
+    <td class="num">${money(r.price)}</td>
+    <td class="num"><b>${money(cost)}</b></td>
+    <td class="num">${esc(r.endsAt ? timeLeft(r.endsAt) : "—")}</td>
+    <td>${esc(r.location || "—")}${r.pickupOnly ? ' <span class="hint">pickup only</span>' : ""}</td>
+    <td class="num ${r.miles != null && s && r.miles > s.maxMiles ? "far" : ""}">${r.miles ?? "—"}</td>
+    <td class="acts">${bid}<button class="secondary small" data-x="watch">${r.watched ? "Unwatch" : "Watch"}</button>
+      <button class="secondary small" data-x="hide">${hidden ? "Unhide" : "Hide"}</button></td></tr>`;
+}
+function renderX() {
+  renderXSites();
+  const all = xState?.results || [];
+  const f = readXFilters();
+  const rows = GHXSearch.sort(GHXSearch.filter(all, { ...f, showHidden: $("xShowHidden").checked }, xHidden, xState?.q), f.sort);
+  $("xRows").innerHTML = rows.length ? rows.slice(0, 500).map(xRowHtml).join("")
+    : `<tr><td colspan="8" class="empty">${!xState ? "Search once and every site you use answers here." : xState.done ? (all.length ? "Nothing matches these filters." : "No results.") : "Searching…"}</td></tr>`;
+  const hiddenN = all.length - GHXSearch.filter(all, { showHidden: false }, xHidden).length;
+  const unknownN = f.maxMiles != null && !f.hideUnknownMiles ? rows.filter((r) => r.miles == null).length : 0;
+  $("xCount").textContent = xState ? `${rows.length} of ${all.length} results for "${xState.q}"${hiddenN ? ` · ${hiddenN} hidden` : ""}` +
+    `${unknownN ? ` · ${unknownN} with unknown distance shown (tick Hide unknown distance to drop them)` : ""}` +
+    `${xState.done ? "" : " · still searching (miles fill in when it finishes)"}` : "";
+  const hid = Object.entries(xHidden).sort((a, b) => b[1].at - a[1].at);
+  $("xHiddenN").textContent = hid.length;
+  $("xHiddenList").innerHTML = hid.length ? hid.slice(0, 200).map(([id, h]) => `
+    <div class="card" data-id="${esc(id)}"><a href="${/^https?:\/\//i.test(h.url || "") ? esc(h.url) : "#"}" target="_blank" rel="noopener">${esc(h.title || h.url)}</a>
+      <div class="row"><span class="meta">${esc(GHSites.byId(h.site)?.name || h.site)} · hidden ${new Date(h.at).toLocaleDateString()}</span>
+      <button class="secondary small" data-x="unhide">Unhide</button></div></div>`).join("") : `<div class="empty">Nothing hidden.</div>`;
+}
+async function runXSearch() {
+  const q = $("xQ").value.trim();
+  if (!q) return toast("Type something to search for.", true);
+  const res = await send({ type: "crossSearch", q, siteIds: xChosen });
+  if (res?.error) toast(res.error, true);
+}
+$("xForm").onsubmit = (e) => { e.preventDefault(); runXSearch(); };
+$("xTabs").onclick = async () => {
+  const q = $("xQ").value.trim();
+  if (!q) return toast("Type something to search for.", true);
+  const r = await send({ type: "openSearchTabs", q, siteIds: xChosen });
+  toast(`Opened ${r?.opened || 0} tab${r?.opened === 1 ? "" : "s"}.`);
+};
+$("xSave").onclick = async () => {
+  const q = $("xQ").value.trim();
+  if (!q) return toast("Type something to search for first.", true);
+  const { sort, ...filters } = readXFilters();
+  await send({ type: "saveSearch", search: { kind: "cross", name: q, q, siteIds: xChosen, filters: { ...filters, sort } } });
+  toast(`Saved "${q}". You'll get a notification when new lots show up.`);
+};
+$("xFilters").addEventListener("input", debounce(renderX, 150));
+$("xFilters").addEventListener("change", renderX);
+$("xRows").addEventListener("click", async (e) => {
+  const act = e.target.dataset.x, tr = e.target.closest("tr");
+  if (!act || !tr) return;
+  const r = (xState?.results || []).find((x) => x.id === tr.dataset.id);
+  if (!r) return;
+  if (act === "hide") {
+    if (xHidden[r.id]) await send({ type: "unhideItem", id: r.id });
+    else if (r.hidden) {   // hidden from the Auctions tab
+      await GHStore.update(r.id, (x) => (x ? { ...x, hidden: false } : undefined));
+      r.hidden = false; renderX();
+    } else { await send({ type: "hideItem", item: r }); toast("Hidden from your searches."); }
+  } else if (act === "watch") {
+    const res = await send({ type: "toggleWatch", item: r });
+    r.watched = !!res?.watching; renderX();
+  } else if (act === "bid") {
+    $("bUrl").value = r.url; resetBidBtn();
+    location.hash = "#bids"; $("bAmt").focus();
+  }
+});
+$("xHiddenList").addEventListener("click", (e) => {
+  if (e.target.dataset.x === "unhide") send({ type: "unhideItem", id: e.target.closest(".card").dataset.id });
+});
+async function initX() {
+  xHidden = (await chrome.storage.local.get("searchHidden")).searchHidden || {};
+  xState = (await chrome.storage.session.get("xsearch")).xsearch || null;
+  if (xState?.q) $("xQ").value = xState.q;
+  renderX();
+}
+
+// ---------- getting-started tips ----------
+async function renderWelcome() {
+  const { tipsDismissed } = await chrome.storage.local.get("tipsDismissed");
+  $("welcome").hidden = !!tipsDismissed;
+}
+$("welcomeClose").onclick = () => chrome.storage.local.set({ tipsDismissed: true });
+$("showTips").onclick = async () => { await chrome.storage.local.remove("tipsDismissed"); location.hash = "#auctions"; scrollTo(0, 0); };
+
 // ---------- live updates ----------
-chrome.storage.onChanged.addListener((ch) => {
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area === "session") { if (ch.xsearch) { xState = ch.xsearch.newValue || null; renderX(); } return; }
+  if (ch.settings) { renderSiteList(); renderXSites(); }
+  if (ch.tipsDismissed) renderWelcome();
+  if (ch.searchHidden) { xHidden = ch.searchHidden.newValue || {}; renderX(); }
   if (ch.storeRev || ch.settings) reload();
   if (ch.searches) renderSearches();
   if (ch.bids) renderBids();
@@ -445,6 +682,7 @@ setInterval(render, 60000); // keep "time left" current
 (async () => {
   customViews = (await chrome.storage.local.get("views")).views || {};
   renderViews();
-  showTab(); loadSettings(); renderSearches(); renderBids();
+  showTab(); loadSettings(); renderSearches(); renderBids(); renderSiteList();
+  initX(); renderWelcome();
   await loadAuctions();
 })();

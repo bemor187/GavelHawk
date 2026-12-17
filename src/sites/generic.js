@@ -271,10 +271,10 @@
 
     // Walk up from a listing link until the next level would hold another
     // listing; that last single-listing box is the card.
-    function climbToCard(a) {
+    function climbToCard(a, doc = document) {
       const k = keyOf(a.href);
       let n = a;
-      for (let i = 0; i < 10 && n.parentElement && n.parentElement !== document.body; i++) {
+      for (let i = 0; i < 10 && n.parentElement && n.parentElement !== doc.body; i++) {
         const other = [...n.parentElement.querySelectorAll("a[href]")].some((x) => { const xk = keyOf(x.href); return xk && xk !== k; });
         if (other) break;
         n = n.parentElement;
@@ -282,13 +282,15 @@
       return n;
     }
 
-    function parseResults() {
+    // doc: the open page, or a page the background fetched and parsed in the
+    // offscreen document (with a <base> so relative links resolve to the site).
+    function parseResults(doc = document) {
       const out = new Map(), seen = new Set();
-      for (const a of document.querySelectorAll("a[href]")) {
+      for (const a of doc.querySelectorAll("a[href]")) {
         if (!isListingUrl(a.href)) continue;
         const k = keyOf(a.href);
         if (seen.has(k)) continue;     // image + title links to the same lot
-        const card = sel.card ? a.closest(sel.card) : climbToCard(a);
+        const card = sel.card ? a.closest(sel.card) : climbToCard(a, doc);
         if (!card || out.has(card)) continue;
         seen.add(k);
         const t = text(card);
@@ -325,6 +327,7 @@
       capabilities: { track: true, alerts: true, bid: false, snipe: false, account: false, ...(cfg.capabilities || {}) },
       verified: cfg.verified || "url-only",
       notes: cfg.notes || "",
+      search: cfg.search || null,       // { url: "...{q}...", mode: "fetch" | "tab" | "visible" }, see registry.js
       matches, isListingUrl, listingKey,
       parseListing, parseResults,
       findBidControls: none, findConfirm: () => null

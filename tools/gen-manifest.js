@@ -46,9 +46,9 @@ function indexJs(list) {
     ['import "./generic.js";', ...list.map((s) => `import "./${s.id}/adapter.js";`)].join("\n") + "\n";
 }
 
-// Extension pages (popup, dashboard) load the adapters with script tags
+// Extension pages (popup, dashboard, offscreen parser) load the adapters with script tags
 // between <!-- gh:sites --> and <!-- /gh:sites -->.
-const PAGES = ["src/popup/popup.html", "src/dashboard/dashboard.html"].map((p) => path.join(ROOT, p));
+const PAGES = ["src/popup/popup.html", "src/dashboard/dashboard.html", "src/offscreen/offscreen.html"].map((p) => path.join(ROOT, p));
 function pageHtml(html, list) {
   const re = /([ \t]*)<!-- gh:sites -->[\s\S]*?<!-- \/gh:sites -->/;
   const m = html.match(re);

@@ -55,6 +55,42 @@ Everything is pushed to `main`, one commit per task.
   It was read-only: no login, no form, no bid. The harness now maps the hosts browser-wide to a local server, so this can't recur.
 - The host stopped the long timing run for low memory. Orphaned test browsers were cleaned up, and that run wasn't restarted.
 
+## Search across sites 2026-12-17 (Claude, branch `feat/cross-site-search`, PR open, not merged)
+Manifest 0.2.0 (version bump on the branch only; no tag). No sign-ins, no bids, nothing clicked on a site.
+
+How each site is searched (adapter `search.mode`, checked live 2026-12-16/17 in the owner's Chrome, logged out):
+
+| Site | Mode | Why |
+|---|---|---|
+| HiBid, Public Surplus | fetch (no tab) | results with prices and times are in the page HTML (25 and 25 rows read through a DOMParser'd fetch) |
+| GovDeals, AllSurplus, Proxibid, ShopGoodwill, BidSpotter | hidden tab | results built by JavaScript (raw HTML had 0 rows, or BidSpotter: rows but no prices/times) |
+| eBay, LiveAuctioneers, Municibid | visible tab, user's click only | terms bar automated access (LiveAuctioneers T&C 8.3, Municibid ToU) |
+| GSA Auctions | link to search page | its search page takes no keyword in the URL (M8.7) |
+
+Verified: 57 unit tests; fetch-mode parse on live HiBid and Public Surplus pages; rendered parse on BidSpotter and
+the ShopGoodwill search link (40 rows). **Not verified:** the extension itself loaded in Chrome (offscreen
+document, dashboard Search tab, hidden-tab runs, alerts). `tests/load.py` not run (Playwright not installed).
+Public Surplus search rows have no location, so distance is blank there. HiBid/BidSpotter times on some lots are sale starts.
+
+Next: owner loads the branch (M8.6). Then M8.7 (GSA).
+
+### First-run hints (2026-12-17, same branch)
+Owner loaded the branch unpacked and saw only GovDeals in Search all sites. Cause: `enabledSites` defaults to
+`["govdeals"]` (accounts and sign-ins play no part in searching). Added: a dismissable getting-started card on
+the dashboard (`tipsDismissed` in storage.local; Settings > Show getting-started tips brings it back), a nudge on
+Search all sites when one site or none is on, a "+ Add <site>" button for every site that is off, tooltips on site
+chips saying how each is read, and a popup line "Searching N of 11 sites. Add more sites" plus a Search all sites
+button. Checked in jsdom with a stub chrome API (not in real Chrome: the owner's Chrome wasn't connected).
+
+### Distance filter fix (2026-12-17, same branch)
+Owner: multi-site search works, Max miles didn't. Causes: (1) `placePath` only read exact "City, ST", so
+"Tampa, FL 33601"-style text worked only via the ZIP and "City, FL - County", "Location: City, State, USA",
+"Tampa FL", "123 Main St, Tampa, FL" gave no miles; (2) only 40 places were looked up per search, one at a time;
+(3) lots with unknown distance always stayed in, with no way to drop them. Fixed: tolerant `GH.placePath`, 200
+lookups 6 at a time with an in-memory memo (cache writes re-read zipCache so parallel lookups don't drop entries),
+a "Hide unknown distance" box (`hideUnknownMiles`, saved with searches) and a count of unknown-distance rows.
+Not checked on live pages (owner's Chrome not connected); Public Surplus result cards carry no location at all.
+
 ## Multi-site run 2026-12-15 (Claude, branch `feat/multi-site-adapters`, PR open, not merged)
 
 - New `src/sites/generic.js` kit + 10 track-only adapters (AllSurplus, Public Surplus, GSA Auctions, Municibid, HiBid,
