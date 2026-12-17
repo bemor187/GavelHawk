@@ -1,6 +1,6 @@
 # promotion.md — GavelHawk
 
-Last reviewed: 2026-11-30 (America/New_York).
+Last reviewed: 2026-12-17 (America/New_York).
 
 ## What it is
 
@@ -23,6 +23,12 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 - v0.1.2–0.1.3: signed-in bid-control work and timed-bid close-time handling, still without a real placed bid.
 
 ## Build log (newest first)
+
+## 2026-12-17 — Pick your sites, search them all at once
+**What's new:** Turn on the auction sites you use, then type one search and get one list from all of them, with filters for price, closing time, distance and pickup-only. Hide a lot and it stays out of later searches. Save a search and GavelHawk alerts you to new lots across your sites. Timed bids (GovDeals) can now be set from the dashboard, N seconds before close.
+**How we got here:** Checked each site's real search page: two sites put results straight in the page, so GavelHawk reads them in the background with no tab; five build results with JavaScript, so it reads them in a hidden tab that closes itself; three sites' terms ban automated access, so GavelHawk just opens their search in a tab for you.
+**Interesting facts:** One site's page lists every lot but leaves the prices blank until its scripts run, which is why "is it in the HTML?" needed a second look at the numbers, not just the row count.
+**Honest limits:** Not yet tested as an installed extension in Chrome; bidding is still GovDeals only and no real bid has been placed.
 
 ## 2026-12-16 — Eleven sites, read on the real pages
 **What's new:** Every supported site was checked on its real listing and search pages, logged out and read only. Six sites had gaps (missing end times, prices, locations or premiums) and all are fixed.

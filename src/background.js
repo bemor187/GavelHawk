@@ -276,8 +276,9 @@ async function checkSearches(onlyId) {
         `${top.title}${top.price != null ? " — " + money(top.price) : ""}`,
         fresh.length === 1 ? top.url : srch.url);
     }
-    searches[id] = srch;
-    await local.set({ searches });
+    // Re-read: a cross-site search may have saved its own state since we started.
+    const { searches: now = {} } = await local.get("searches");
+    if (now[id]) { now[id] = srch; await local.set({ searches: now }); }
   }
   updateBadge();
 }

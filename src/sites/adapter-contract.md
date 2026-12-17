@@ -88,6 +88,11 @@ GHGeneric.site({
   sel: { price: "...", endsAt: "...", card: "..." },   // optional exact selectors
   labels: { endsAt: [/close\s*date/i] },               // optional extra labels, tried first
   capabilities: { alerts: false },                      // optional: e.g. sites whose terms bar background reads
+  search: { url: "https://hibid.com/lots?q={q}", mode: "fetch" }, // optional: Search all sites (M8)
+    // mode "fetch": results are in the page HTML; background fetch, no cookies, read in src/offscreen/
+    // mode "tab": results built by JavaScript; read in a hidden tab that closes itself
+    // mode "visible": terms bar automated reading; open a normal tab on the user's click, read nothing
+    // no url (give home: "<search page>"): the dashboard links to the site's own search page
   verified: "url-only" | "labels" | "live", notes: "..."
 });
 ```

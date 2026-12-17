@@ -181,6 +181,20 @@ One site per adapter loop. Proposed order (owner to confirm or change):
 1. Public Surplus  2. GSA Auctions  3. Municibid  4. HiBid  5. Proxibid  6. eBay (watch/track only)
 Each site gets a row in the README support table showing which capabilities work.
 
+### M8: Your sites and search across them (2026-12-17, branch `feat/cross-site-search`, PR open)
+- [x] **M8.1 Site picker:** Settings > Your auction sites turns each site on or off (`settings.enabledSites`).
+  Off = no panel, no background checks, not searched. Updates keep on every site with records or saved searches.
+- [x] **M8.2 Search all sites:** one query, every enabled site, merged results with filters (price, ends within,
+  miles, site, pickup-only, every word in title) and sorting. Per-site mode in each adapter's `search`.
+- [x] **M8.3 Hide from future searches** (`searchHidden`), with an unhide list.
+- [x] **M8.4 Saved cross-site searches:** background checks alert on new lots that pass the filters.
+- [x] **M8.5 Bid from the dashboard:** seconds-before-close or set time, practice run, confirm step. GovDeals only.
+- [ ] **M8.6** Owner loads the branch and runs a search; check hidden-tab reads and alerts in real use.
+- [ ] **M8.7** GSA Auctions keyword search (its search page takes no keyword in the URL; the official
+  api.gsa.gov GSA Auctions API is the likely route, needs an api.data.gov key from the owner).
+Bidding beyond GovDeals: still behind the site adapter loop (dry run + owner-approved live bid per site).
+eBay, LiveAuctioneers and Municibid terms bar automated access, so they stay open-the-page only.
+
 ### M7: Release readiness (owner decides if and when)
 - [ ] Rename descriptions from "GovDeals" to "auctions" (manifest, README, popup).
 - [ ] Onboarding page: pick sites, set ZIP/radius/tax.
@@ -197,5 +211,7 @@ Each site gets a row in the README support table showing which capabilities work
 | 2026-11-30 | Remove travel cost estimator (not feasible) | Owner |
 | 2026-11-30 | Expand to multiple auction sites with one dashboard tracking watched/bid/won/lost | Owner |
 | 2026-11-30 | Work handed between agents through `HANDOFF.md` on GitHub | Owner |
+| 2026-12-16 | Per-site toggles, search across all sites, hide items, saved searches; run in background where possible, else open tabs | Owner |
+| 2026-12-17 | LiveAuctioneers and Municibid treated like eBay (terms ban automated access): visible tabs on click only, no background checks | Claude (from site terms) |
 | pending | Autobid on or off for scheduled bids (M1.5) | Owner |
 | pending | Site order for M6 | Owner |

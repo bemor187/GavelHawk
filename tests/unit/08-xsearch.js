@@ -21,7 +21,7 @@ module.exports = ({ test, assert, loadPage, loadScripts, FIX }) => {
 
   test("every site has a search mode, and sites whose terms bar automation are never read", () => {
     const modes = Object.fromEntries(GHSites.all().map((s) => [s.id, GHSites.searchMode(s)]));
-    assert.deepEqual(modes, { allsurplus: "tab", bidspotter: "fetch", ebay: "visible", govdeals: "tab", gsaauctions: null,
+    assert.deepEqual(modes, { allsurplus: "tab", bidspotter: "tab", ebay: "visible", govdeals: "tab", gsaauctions: null,
       hibid: "fetch", liveauctioneers: "visible", municibid: "visible", proxibid: "tab", publicsurplus: "fetch", shopgoodwill: "tab" });
     for (const id of ["ebay", "liveauctioneers", "municibid"]) assert.equal(GHSites.byId(id).capabilities.alerts, false, id);
   });

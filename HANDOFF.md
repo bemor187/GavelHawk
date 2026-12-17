@@ -55,6 +55,25 @@ Everything is pushed to `main`, one commit per task.
   It was read-only: no login, no form, no bid. The harness now maps the hosts browser-wide to a local server, so this can't recur.
 - The host stopped the long timing run for low memory. Orphaned test browsers were cleaned up, and that run wasn't restarted.
 
+## Search across sites 2026-12-17 (Claude, branch `feat/cross-site-search`, PR open, not merged)
+Manifest 0.2.0 (version bump on the branch only; no tag). No sign-ins, no bids, nothing clicked on a site.
+
+How each site is searched (adapter `search.mode`, checked live 2026-12-16/17 in the owner's Chrome, logged out):
+
+| Site | Mode | Why |
+|---|---|---|
+| HiBid, Public Surplus | fetch (no tab) | results with prices and times are in the page HTML (25 and 25 rows read through a DOMParser'd fetch) |
+| GovDeals, AllSurplus, Proxibid, ShopGoodwill, BidSpotter | hidden tab | results built by JavaScript (raw HTML had 0 rows, or BidSpotter: rows but no prices/times) |
+| eBay, LiveAuctioneers, Municibid | visible tab, user's click only | terms bar automated access (LiveAuctioneers T&C 8.3, Municibid ToU) |
+| GSA Auctions | link to search page | its search page takes no keyword in the URL (M8.7) |
+
+Verified: 57 unit tests; fetch-mode parse on live HiBid and Public Surplus pages; rendered parse on BidSpotter and
+the ShopGoodwill search link (40 rows). **Not verified:** the extension itself loaded in Chrome (offscreen
+document, dashboard Search tab, hidden-tab runs, alerts). `tests/load.py` not run (Playwright not installed).
+Public Surplus search rows have no location, so distance is blank there. HiBid/BidSpotter times on some lots are sale starts.
+
+Next: owner loads the branch (M8.6). Then M8.7 (GSA).
+
 ## Multi-site run 2026-12-15 (Claude, branch `feat/multi-site-adapters`, PR open, not merged)
 
 - New `src/sites/generic.js` kit + 10 track-only adapters (AllSurplus, Public Surplus, GSA Auctions, Municibid, HiBid,
