@@ -104,4 +104,28 @@ module.exports = ({ test, assert, loadPage, loadScripts, FIX }) => {
     assert.equal(r[0].title, "2015 Ford Explorer");
     assert.equal(r[0].price, 2450);
   });
+
+  test("distance: location text as sites write it turns into a lookup place", () => {
+    const P = GH.placePath;
+    assert.equal(P("34951"), "34951");
+    assert.equal(P("Fort Pierce, FL 34950"), "34950");
+    assert.equal(P("Fort Pierce, FL"), "fl/fort%20pierce");
+    assert.equal(P("Location: Orlando, Florida, USA"), "fl/orlando");
+    assert.equal(P("123 Main St, Tampa, FL"), "fl/tampa");
+    assert.equal(P("TAMPA, FL (Hillsborough County)"), "fl/tampa");
+    assert.equal(P("Tampa FL"), "fl/tampa");
+    assert.equal(P("Port St. Lucie Florida"), "fl/port%20st%20lucie");
+    assert.equal(P("Las Cruces New Mexico"), "nm/las%20cruces");
+    assert.equal(P("Fort Wayne, IN"), "in/fort%20wayne");
+    assert.equal(P("Online only"), null);
+    assert.equal(P(""), null);
+  });
+
+  test("distance filter: far lots drop; unknown stays unless Hide unknown distance is ticked", () => {
+    const rows = [{ id: "a", miles: 10 }, { id: "b", miles: 200 }, { id: "c", miles: null }];
+    const ids = (f) => GHXSearch.filter(rows, f).map((r) => r.id).join(",");
+    assert.equal(ids({ maxMiles: 80 }), "a,c");
+    assert.equal(ids({ maxMiles: 80, hideUnknownMiles: true }), "a");
+    assert.equal(ids({ maxMiles: "" , hideUnknownMiles: true }), "a,b,c");   // no max set: tick does nothing
+  });
 };

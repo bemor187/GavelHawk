@@ -33,6 +33,7 @@
   const words = (q) => String(q || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
 
   // Filters: { sites: [ids] | null, minPrice, maxPrice, endsWithinH, maxMiles,
+  //   hideUnknownMiles (with maxMiles: also drop lots whose distance is unknown),
   //   hidePickupOnly, strict (every query word in the title), showHidden }
   // hidden: { recordId: {...} } from chrome.storage.local.searchHidden.
   function filter(results, f = {}, hidden = {}, q = "", now = Date.now()) {
@@ -46,7 +47,7 @@
       if (min != null && (r.price == null || r.price < min)) return false;
       if (max != null && (r.price == null || r.price > max)) return false;
       if (within != null && (r.endsAt == null || r.endsAt < now || r.endsAt > now + within * 36e5)) return false;
-      if (miles != null && r.miles != null && r.miles > miles) return false;  // unknown distance stays
+      if (miles != null && (r.miles == null ? !!f.hideUnknownMiles : r.miles > miles)) return false;  // unknown stays unless asked
       if (f.hidePickupOnly && r.pickupOnly) return false;
       if (ws.length) { const t = String(r.title || "").toLowerCase(); if (!ws.every((w) => t.includes(w))) return false; }
       return true;

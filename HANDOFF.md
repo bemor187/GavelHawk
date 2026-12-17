@@ -82,6 +82,15 @@ Search all sites when one site or none is on, a "+ Add <site>" button for every 
 chips saying how each is read, and a popup line "Searching N of 11 sites. Add more sites" plus a Search all sites
 button. Checked in jsdom with a stub chrome API (not in real Chrome: the owner's Chrome wasn't connected).
 
+### Distance filter fix (2026-12-17, same branch)
+Owner: multi-site search works, Max miles didn't. Causes: (1) `placePath` only read exact "City, ST", so
+"Tampa, FL 33601"-style text worked only via the ZIP and "City, FL - County", "Location: City, State, USA",
+"Tampa FL", "123 Main St, Tampa, FL" gave no miles; (2) only 40 places were looked up per search, one at a time;
+(3) lots with unknown distance always stayed in, with no way to drop them. Fixed: tolerant `GH.placePath`, 200
+lookups 6 at a time with an in-memory memo (cache writes re-read zipCache so parallel lookups don't drop entries),
+a "Hide unknown distance" box (`hideUnknownMiles`, saved with searches) and a count of unknown-distance rows.
+Not checked on live pages (owner's Chrome not connected); Public Surplus result cards carry no location at all.
+
 ## Multi-site run 2026-12-15 (Claude, branch `feat/multi-site-adapters`, PR open, not merged)
 
 - New `src/sites/generic.js` kit + 10 track-only adapters (AllSurplus, Public Surplus, GSA Auctions, Municibid, HiBid,

@@ -71,7 +71,9 @@
         <div class="franges" id="xFilters">
           <label>Price $ <input id="xPmin" type="number" min="0" placeholder="min"> – <input id="xPmax" type="number" min="0" placeholder="max"></label>
           <label>Ends within <input id="xEnds" type="number" min="1" placeholder="any"> hours</label>
-          <label>Max miles <input id="xMiles" type="number" min="0" placeholder="any"></label>
+          <label title="Distance from the home ZIP in Settings, by road (straight line × 1.2)">Max miles <input id="xMiles" type="number" min="0" placeholder="any"></label>
+          <label class="check" title="Some lots don't say where they are, or say it in a way GavelHawk can't place. Tick this to drop them when Max miles is set.">
+            <input id="xNoMiles" type="checkbox"> Hide unknown distance</label>
           <label>Site <select id="xSite"><option value="">All</option></select></label>
           <label>Sort <select id="xSort">
             <option value="ending">Ending soonest</option><option value="priceLow">Price, low to high</option>

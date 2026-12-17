@@ -341,19 +341,23 @@ async function searchOneSite(step, interactive) {
 // run (each new town is one call to the ZIP service, then cached).
 async function enrich(results, s) {
   await ready();
-  const byPlace = new Map();
-  for (const r of results) {
-    const place = r.zip || r.location;
-    if (!place || byPlace.size >= 40 || byPlace.has(place)) continue;
-    byPlace.set(place, null);
-  }
-  for (const place of byPlace.keys()) {
-    try { byPlace.set(place, await milesBetween(s.homeZip, place)); } catch { /* unknown */ }
-  }
+  // Distinct places, ZIP first. Up to 200 lookups per search, 6 at a time; the
+  // zipCache makes repeat searches instant.
+  const placeOf = (r) => r.zip || r.location;
+  const places = [...new Set(results.map(placeOf).filter((p) => p && GH.placePath(p)))].slice(0, 200);
+  const miles = new Map();
+  const queue = [...places];
+  const worker = async () => {
+    while (queue.length) {
+      const place = queue.shift();
+      try { miles.set(place, await milesBetween(s.homeZip, place)); } catch { /* unknown */ }
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
   const out = [];
   for (const r of results) {
     const rec = await GHStore.get(r.id);
-    out.push({ ...r, miles: byPlace.get(r.zip || r.location) ?? rec?.miles ?? null,
+    out.push({ ...r, miles: miles.get(placeOf(r)) ?? rec?.miles ?? null,
       watched: !!rec?.watched, hidden: !!rec?.hidden, myMaxBid: rec?.myMaxBid ?? null });
   }
   return out;

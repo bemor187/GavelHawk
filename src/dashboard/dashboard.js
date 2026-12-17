@@ -562,12 +562,13 @@ const xNum = (id) => { const v = $(id).value; return v === "" || isNaN(+v) ? nul
 function readXFilters() {
   return { minPrice: xNum("xPmin"), maxPrice: xNum("xPmax"), endsWithinH: xNum("xEnds"), maxMiles: xNum("xMiles"),
     sites: $("xSite").value ? [$("xSite").value] : null, strict: $("xStrict").checked, hidePickupOnly: $("xPickup").checked,
+    hideUnknownMiles: $("xNoMiles").checked,
     sort: $("xSort").value };
 }
 function loadXFilters(f, siteIds) {
   const set = (id, v) => ($(id).value = v ?? "");
   set("xPmin", f.minPrice); set("xPmax", f.maxPrice); set("xEnds", f.endsWithinH); set("xMiles", f.maxMiles);
-  $("xStrict").checked = f.strict !== false; $("xPickup").checked = !!f.hidePickupOnly;
+  $("xStrict").checked = f.strict !== false; $("xPickup").checked = !!f.hidePickupOnly; $("xNoMiles").checked = !!f.hideUnknownMiles;
   if (f.sort) $("xSort").value = f.sort;
   xChosen = siteIds && siteIds.length ? [...siteIds] : null;
   renderXSites();
@@ -596,7 +597,10 @@ function renderX() {
   $("xRows").innerHTML = rows.length ? rows.slice(0, 500).map(xRowHtml).join("")
     : `<tr><td colspan="8" class="empty">${!xState ? "Search once and every site you use answers here." : xState.done ? (all.length ? "Nothing matches these filters." : "No results.") : "Searching…"}</td></tr>`;
   const hiddenN = all.length - GHXSearch.filter(all, { showHidden: false }, xHidden).length;
-  $("xCount").textContent = xState ? `${rows.length} of ${all.length} results for "${xState.q}"${hiddenN ? ` · ${hiddenN} hidden` : ""}${xState.done ? "" : " · still searching"}` : "";
+  const unknownN = f.maxMiles != null && !f.hideUnknownMiles ? rows.filter((r) => r.miles == null).length : 0;
+  $("xCount").textContent = xState ? `${rows.length} of ${all.length} results for "${xState.q}"${hiddenN ? ` · ${hiddenN} hidden` : ""}` +
+    `${unknownN ? ` · ${unknownN} with unknown distance shown (tick Hide unknown distance to drop them)` : ""}` +
+    `${xState.done ? "" : " · still searching (miles fill in when it finishes)"}` : "";
   const hid = Object.entries(xHidden).sort((a, b) => b[1].at - a[1].at);
   $("xHiddenN").textContent = hid.length;
   $("xHiddenList").innerHTML = hid.length ? hid.slice(0, 200).map(([id, h]) => `

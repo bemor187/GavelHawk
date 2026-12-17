@@ -70,19 +70,48 @@
     tennessee: "tn", texas: "tx", utah: "ut", vermont: "vt", virginia: "va", washington: "wa",
     "west virginia": "wv", wisconsin: "wi", wyoming: "wy", "puerto rico": "pr" };
 
-  // A ZIP ("34951") or "City, State[, USA]" -> zippopotam.us lookup path.
+  // Location text as sites write it -> zippopotam.us lookup path ("34951" or "fl/fort%20pierce").
+  // Handles "Fort Pierce, FL", "Fort Pierce, FL 34950", "Location: Orlando, Florida, USA",
+  // "123 Main St, Tampa, FL", "Tampa FL", "TAMPA, FL (Hillsborough County)". A ZIP wins when present.
   function placePath(place) {
-    const p = String(place || "").trim();
-    if (/^\d{5}$/.test(p)) return p;
-    const [city, state] = p.split(",").map((x) => x.trim().toLowerCase());
-    const st = state && (STATES[state] || (/^[a-z]{2}$/.test(state) ? state : null));
-    return city && st ? `${st}/${encodeURIComponent(city)}` : null;
+    let p = String(place || "").replace(/\s+/g, " ").trim();
+    if (!p) return null;
+    const zip = p.match(/\b(\d{5})(?:-\d{4})?\b/);
+    if (zip) return zip[1];
+    p = p.replace(/\([^)]*\)/g, " ").replace(/^[^:]{0,30}:\s*/, "")      // "(County)", "Location:" labels
+      .replace(/,?\s*(usa|us|united states( of america)?)\.?\s*$/i, "").trim();
+    const stateOf = (w) => { const x = String(w || "").toLowerCase().replace(/\./g, "").trim(); return STATES[x] || (/^[a-z]{2}$/.test(x) && Object.values(STATES).includes(x) ? x : null); };
+    const parts = p.split(",").map((x) => x.trim()).filter(Boolean);
+    // Right to left: the first part that is a state; the city is the part before it.
+    // A state part may trail extra words: "FL - Duval County", "New York 10001".
+    const stateLead = (part) => { const w = part.split(/[\s\-–]+/).filter(Boolean); return stateOf(part) || stateOf(w.slice(0, 2).join(" ")) || stateOf(w[0]); };
+    for (let i = parts.length - 1; i >= 1; i--) {
+      const st = stateLead(parts[i]);
+      if (st) return cityPath(st, parts[i - 1]);
+    }
+    // No comma before the state: "Tampa FL", "Port St. Lucie Florida", "Fort Pierce, St. Lucie County FL".
+    const last = parts[parts.length - 1] || "";
+    for (const name of Object.keys(STATES).filter((n) => n.includes(" "))) {
+      if (last.toLowerCase().endsWith(" " + name)) return cityPath(STATES[name], last.slice(0, -name.length - 1));
+    }
+    const m = last.match(/^(.*\S)\s+([A-Za-z.]+)$/);
+    if (m && stateOf(m[2])) return cityPath(stateOf(m[2]), m[1]);
+    return null;
+  }
+  function cityPath(st, city) {
+    const c = String(city || "").replace(/\b(county|parish)\b.*$/i, "").replace(/\./g, "").replace(/[^A-Za-z '-]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    return c && /[a-z]/.test(c) ? `${st}/${encodeURIComponent(c)}` : null;
   }
 
   // Place -> lat/lon with a local cache, then straight-line miles.
-  async function placeLatLon(place) {
+  const latLonMemo = new Map();   // path -> Promise, so parallel lookups share one request
+  function placeLatLon(place) {
     const path = placePath(place);
-    if (!path) return null;
+    if (!path) return Promise.resolve(null);
+    if (!latLonMemo.has(path)) latLonMemo.set(path, lookupLatLon(path));
+    return latLonMemo.get(path);
+  }
+  async function lookupLatLon(path) {
     const { zipCache = {} } = await chrome.storage.local.get("zipCache");
     if (zipCache[path]) return zipCache[path];
     // "Port St. Lucie" only resolves as "Port Saint Lucie", so try a spelled-out form too.
@@ -93,11 +122,14 @@
         const r = await fetch(`https://api.zippopotam.us/us/${tryPath}`);
         if (!r.ok) continue;
         const p = (await r.json()).places[0];
-        zipCache[path] = { lat: +p.latitude, lon: +p.longitude };
-        await chrome.storage.local.set({ zipCache });
-        return zipCache[path];
+        const ll = { lat: +p.latitude, lon: +p.longitude };
+        const { zipCache: cur = {} } = await chrome.storage.local.get("zipCache");   // re-read: others may have written
+        cur[path] = ll;
+        await chrome.storage.local.set({ zipCache: cur });
+        return ll;
       } catch {}
     }
+    latLonMemo.delete(path);   // not found or offline: allow a later retry
     return null;
   }
 
@@ -115,5 +147,5 @@
   // Is this site turned on in Settings? (site id, settings from getSettings)
   const siteEnabled = (id, s) => !!id && (s?.enabledSites || DEFAULT_SETTINGS.enabledSites).includes(id);
 
-  globalThis.GH = { siteEnabled, DEFAULT_SETTINGS, cleanSettings, getSettings, trueCost, money, timeLeft, listingKey, milesBetween };
+  globalThis.GH = { placePath, siteEnabled, DEFAULT_SETTINGS, cleanSettings, getSettings, trueCost, money, timeLeft, listingKey, milesBetween };
 })();
