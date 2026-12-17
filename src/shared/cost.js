@@ -13,7 +13,11 @@
     notifyOutbid: true,      // notifications, each one can be turned off (M3.5)
     notifyEnding: true,
     notifyWon: true,
-    notifyLost: true
+    notifyLost: true,
+    // Auction sites you use (Dashboard -> Settings). Only these get the panel,
+    // background checks and cross-site search. New installs start with GovDeals;
+    // an update also turns on every site you already have auctions from.
+    enabledSites: ["govdeals"]
   };
 
   // Defaults filled in, and only known keys kept: settings saved by an older
@@ -22,6 +26,7 @@
   function cleanSettings(saved) {
     const s = { ...DEFAULT_SETTINGS };
     for (const k of Object.keys(DEFAULT_SETTINGS)) if (saved && saved[k] !== undefined) s[k] = saved[k];
+    s.enabledSites = Array.isArray(s.enabledSites) ? [...new Set(s.enabledSites.map(String))] : [...DEFAULT_SETTINGS.enabledSites];
     return s;
   }
 
@@ -107,5 +112,8 @@
     return Math.round(2 * R * Math.asin(Math.sqrt(h)) * 1.2);
   }
 
-  globalThis.GH = { DEFAULT_SETTINGS, cleanSettings, getSettings, trueCost, money, timeLeft, listingKey, milesBetween };
+  // Is this site turned on in Settings? (site id, settings from getSettings)
+  const siteEnabled = (id, s) => !!id && (s?.enabledSites || DEFAULT_SETTINGS.enabledSites).includes(id);
+
+  globalThis.GH = { siteEnabled, DEFAULT_SETTINGS, cleanSettings, getSettings, trueCost, money, timeLeft, listingKey, milesBetween };
 })();

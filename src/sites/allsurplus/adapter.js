@@ -7,6 +7,8 @@ GHGeneric.site({
   id: "allsurplus", name: "AllSurplus",
   host: /(^|\.)allsurplus\.com$/i,
   listing: /\/asset\/(\d+)\/(\d+)/i,
+  // Search: JavaScript app (no results in the page HTML, checked 2026-12-16): hidden tab.
+  search: { url: "https://www.allsurplus.com/en/search?kWord={q}", mode: "tab" },
   sel: {
     title: "h1.product-title", price: "#currentBid", endsAt: ".product-details app-ux-timer",
     location: "#lnkAssetDetailLocation", address: "#seller_information a[href*='maps.google']",

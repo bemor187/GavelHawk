@@ -5,6 +5,8 @@ GHGeneric.site({
   id: "proxibid", name: "Proxibid",
   host: /(^|\.)proxibid\.com$/i,
   listing: /\/lotinformation\/(\d+)|LotDetail\.asp\?[^#]*?\blid=(\d+)/i,
+  // Search: JavaScript app (no results in the page HTML, checked 2026-12-16): hidden tab.
+  search: { url: "https://www.proxibid.com/asp/SearchAdvanced_i.asp?searchTerm={q}&category=all+categories", mode: "tab" },
   verified: "live",
   notes: "Read live 2026-12-16 (labels). Live/webcast lots end when the sale reaches them; the time shown is the sale start."
 });

@@ -6,6 +6,8 @@ GHGeneric.site({
   id: "publicsurplus", name: "Public Surplus",
   host: /(^|\.)publicsurplus\.com$/i,
   listing: /\/auction\/view\?(?:[^#]*&)?auc=(\d+)/i,
+  // Search: results are in the page HTML (checked 2026-12-16); robots.txt allows it.
+  search: { url: "https://www.publicsurplus.com/sms/browse/search?posting=y&keyWord={q}", mode: "fetch" },
   sel: {
     // checked live 2026-12-16
     title: ".nav-sub-head .text-wrap",                // "Auction #4146013 - 2012 Dodge Avenger 4 Door"

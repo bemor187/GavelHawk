@@ -12,6 +12,7 @@
     <div class="brand">🦅 GavelHawk</div>
     <nav>
       <a href="#auctions">Auctions</a>
+      <a href="#search">Search all sites</a>
       <a href="#searches">Saved searches <span id="newBadge" class="pill" hidden></span></a>
       <a href="#bids">Scheduled bids</a>
       <a href="#notes">Notes</a>
@@ -44,12 +45,45 @@
       <p><button id="more" class="secondary" hidden>Show 300 more</button></p>
     </section>
 
+    <section id="search">
+      <h2>Search all your sites</h2>
+      <form id="xForm" class="inline">
+        <input id="xQ" type="search" placeholder="What are you looking for? e.g. pickup truck" required autocomplete="off">
+        <button id="xGo">Search</button>
+        <button type="button" id="xTabs" class="secondary">Open in tabs</button>
+        <button type="button" id="xSave" class="secondary">Save this search</button>
+      </form>
+      <div id="xSites" class="xsites"></div>
+      <p class="hint" id="xHint">Turn sites on in <a href="#settings">Settings</a>. Sites marked <i>in a tab</i> are read in a hidden tab that closes by itself; sites marked <i>you look</i> open in a normal tab because their terms bar automated reading.</p>
+      <details class="filterbox" open><summary>Filters</summary>
+        <div class="franges" id="xFilters">
+          <label>Price $ <input id="xPmin" type="number" min="0" placeholder="min"> – <input id="xPmax" type="number" min="0" placeholder="max"></label>
+          <label>Ends within <input id="xEnds" type="number" min="1" placeholder="any"> hours</label>
+          <label>Max miles <input id="xMiles" type="number" min="0" placeholder="any"></label>
+          <label>Site <select id="xSite"><option value="">All</option></select></label>
+          <label>Sort <select id="xSort">
+            <option value="ending">Ending soonest</option><option value="priceLow">Price, low to high</option>
+            <option value="priceHigh">Price, high to low</option><option value="nearest">Nearest</option><option value="site">Site</option>
+          </select></label>
+          <label class="check"><input id="xStrict" type="checkbox" checked> Every word in the title</label>
+          <label class="check"><input id="xPickup" type="checkbox"> Hide pickup-only</label>
+          <label class="check"><input id="xShowHidden" type="checkbox"> Show hidden</label>
+        </div>
+      </details>
+      <div class="toolbar"><span id="xCount" class="hint"></span></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Site</th><th>Title</th><th>Price</th><th>True cost</th><th>Ends</th><th>Location</th><th>Miles</th><th></th></tr></thead>
+        <tbody id="xRows"></tbody>
+      </table></div>
+      <details class="filterbox"><summary>Hidden items (<span id="xHiddenN">0</span>)</summary><div id="xHiddenList" class="cards"></div></details>
+    </section>
+
     <section id="searches">
       <h2>Saved searches</h2>
-      <p class="hint">Run a search on GovDeals and click <b>Save this search</b> in the GavelHawk bar, or paste the results URL here.</p>
+      <p class="hint">Save a search from <a href="#search">Search all sites</a> to check every site at once, or click <b>Save this search</b> in the GavelHawk bar on a site's results page, or paste a results URL here. Checks run in the background; sites whose terms bar that are skipped.</p>
       <form id="searchForm" class="inline">
         <input id="sName" placeholder="Name, e.g. Pickups under $5k" required>
-        <input id="sUrl" placeholder="GovDeals search results URL" required>
+        <input id="sUrl" placeholder="Search results URL from one site" required>
         <input id="sMax" type="number" min="0" placeholder="Max $ (optional)">
         <button>Save</button>
       </form>
@@ -58,12 +92,18 @@
 
     <section id="bids">
       <h2>Scheduled bids</h2>
-      <p class="hint">Chrome must be open and you must be logged in to GovDeals when a bid fires. Allow a minute for the page to load.</p>
+      <p class="hint">Bidding works on GovDeals only for now (other sites: open the lot and bid there). Chrome must be open and you must be logged in to GovDeals when a bid fires.</p>
       <form id="bidForm" class="inline">
         <input id="bUrl" placeholder="GovDeals listing URL" required>
         <input id="bAmt" type="number" min="1" placeholder="Bid $" required>
-        <input id="bWhen" type="datetime-local" required>
-        <button>Schedule</button>
+        <select id="bHow" title="When to bid">
+          <option value="snipe">Seconds before close</option>
+          <option value="at">At a set time</option>
+        </select>
+        <input id="bLead" type="number" min="3" max="60" value="8" title="Seconds before close">
+        <input id="bWhen" type="datetime-local" hidden>
+        <label class="check"><input id="bDry" type="checkbox"> Practice run (clicks nothing)</label>
+        <button id="bGo">Schedule</button>
       </form>
       <div class="table-wrap"><table>
         <thead><tr><th>Listing</th><th>Amount</th><th>Fires at</th><th></th></tr></thead>
@@ -79,6 +119,10 @@
 
     <section id="settings">
       <h2>Settings</h2>
+      <h3>Your auction sites</h3>
+      <p class="hint">Turn on the sites you use. Only these get the GavelHawk panel, background checks and Search all sites. Changes save right away.</p>
+      <div id="siteList" class="sitelist"></div>
+      <h3>Cost and alerts</h3>
       <form id="settingsForm" class="grid">
         <label>Home ZIP <input name="homeZip" pattern="\d{5}" required></label>
         <label>Max distance (miles) <input name="maxMiles" type="number" min="1" required></label>
@@ -124,6 +168,7 @@
   <script src="../core/store.js"></script>
   <script src="../core/migrate.js"></script>
   <script src="../core/query.js"></script>
+  <script src="../core/xsearch.js"></script>
   <script src="dashboard.js"></script>
 </body>
 </html>

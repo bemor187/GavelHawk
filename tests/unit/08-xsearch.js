@@ -1,0 +1,107 @@
+// Cross-site search (M8): search links, the per-site plan, filters, hide,
+// "what's new", site toggles, and parsing a page that isn't the open one
+// (the background's fetched pages, read in the offscreen parser).
+module.exports = ({ test, assert, loadPage, loadScripts, FIX }) => {
+  const fs = require("fs"), path = require("path");
+  const { parseHTML } = require("../lib/minidom");
+  const SITES = path.join(__dirname, "..", "..", "src", "sites");
+  const siteIds = fs.readdirSync(SITES).filter((d) => fs.existsSync(path.join(SITES, d, "site.json")));
+  const ALL = ["src/shared/cost.js", "src/sites/registry.js", "src/sites/generic.js",
+    ...siteIds.map((d) => `src/sites/${d}/adapter.js`), "src/core/xsearch.js"];
+  const { GH, GHSites, GHXSearch } = loadScripts(ALL);
+  const NOW = Date.UTC(2026, 11, 16, 17);
+
+  test("search links: query is URL-encoded into each site's search page", () => {
+    assert.equal(GHSites.searchUrl("hibid", "ford f-150 & trailer"), "https://hibid.com/lots?q=ford%20f-150%20%26%20trailer");
+    assert.equal(GHSites.searchUrl("govdeals", " truck "), "https://www.govdeals.com/en/search?kWord=truck");
+    assert.ok(GHSites.searchUrl("shopgoodwill", "lamp").startsWith("https://shopgoodwill.com/categories/listing?st=lamp&"));
+    assert.equal(GHSites.searchUrl("gsaauctions", "truck"), null);           // no keyword link
+    assert.equal(GHSites.searchUrl("nosuchsite", "truck"), null);
+  });
+
+  test("every site has a search mode, and sites whose terms bar automation are never read", () => {
+    const modes = Object.fromEntries(GHSites.all().map((s) => [s.id, GHSites.searchMode(s)]));
+    assert.deepEqual(modes, { allsurplus: "tab", bidspotter: "fetch", ebay: "visible", govdeals: "tab", gsaauctions: null,
+      hibid: "fetch", liveauctioneers: "visible", municibid: "visible", proxibid: "tab", publicsurplus: "fetch", shopgoodwill: "tab" });
+    for (const id of ["ebay", "liveauctioneers", "municibid"]) assert.equal(GHSites.byId(id).capabilities.alerts, false, id);
+  });
+
+  test("plan: only sites you turned on, visible/terms sites skipped in background checks", () => {
+    const on = ["govdeals", "hibid", "ebay", "gsaauctions"];
+    const p = GHXSearch.plan(GHSites.all(), "truck", on);
+    assert.deepEqual(JSON.parse(JSON.stringify(p.map((x) => [x.id, x.mode, x.why]))), [["ebay", "visible", null], ["govdeals", "tab", null],
+      ["gsaauctions", null, "manual"], ["hibid", "fetch", null]]);
+    assert.equal(p.find((x) => x.id === "gsaauctions").url, "https://www.gsaauctions.gov/auctions/search");
+    const bg = GHXSearch.plan(GHSites.all(), "truck", on, { background: true });
+    assert.equal(bg.find((x) => x.id === "ebay").why, "not-background");
+    assert.equal(bg.find((x) => x.id === "ebay").mode, null);
+    assert.equal(bg.find((x) => x.id === "hibid").mode, "fetch");
+    const one = GHXSearch.plan(GHSites.all(), "truck", on, { siteIds: ["hibid"] });
+    assert.deepEqual([...one].map((x) => x.id), ["hibid"]);
+  });
+
+  const R = [
+    { id: "hibid:1", site: "hibid", title: "Ford F-150 pickup truck", price: 4000, endsAt: NOW + 3 * 36e5, miles: 20 },
+    { id: "govdeals:2-2", site: "govdeals", title: "Chevy truck", price: 900, endsAt: NOW + 30 * 36e5, miles: 150, pickupOnly: true },
+    { id: "publicsurplus:3", site: "publicsurplus", title: "Truck tires", price: null, endsAt: null, miles: null },
+    { id: "bidspotter:4", site: "bidspotter", title: "Ford Ranger pickup", price: 2500, endsAt: NOW + 5 * 36e5, miles: 60, hidden: true }
+  ];
+  const ids = (rows) => [...rows].map((r) => r.id);
+
+  test("filters: price, ends within, miles, pickup-only, site, title words", () => {
+    assert.deepEqual(ids(GHXSearch.filter(R, { maxPrice: 3000 }, {}, "", NOW)), ["govdeals:2-2"]);
+    assert.deepEqual(ids(GHXSearch.filter(R, { minPrice: 1000 }, {}, "", NOW)), ["hibid:1"]);
+    assert.deepEqual(ids(GHXSearch.filter(R, { endsWithinH: 6 }, {}, "", NOW)), ["hibid:1"]);
+    // unknown distance stays in; too far goes
+    assert.deepEqual(ids(GHXSearch.filter(R, { maxMiles: 100 }, {}, "", NOW)), ["hibid:1", "publicsurplus:3"]);
+    assert.deepEqual(ids(GHXSearch.filter(R, { hidePickupOnly: true }, {}, "", NOW)), ["hibid:1", "publicsurplus:3"]);
+    assert.deepEqual(ids(GHXSearch.filter(R, { sites: ["govdeals"] }, {}, "", NOW)), ["govdeals:2-2"]);
+    assert.deepEqual(ids(GHXSearch.filter(R, { strict: true }, {}, "ford pickup", NOW)), ["hibid:1"]);
+    assert.deepEqual(ids(GHXSearch.filter(R, { strict: true, showHidden: true }, {}, "ford pickup", NOW)), ["hibid:1", "bidspotter:4"]);
+  });
+
+  test("hide: hidden items drop out of searches until shown", () => {
+    const hidden = { "hibid:1": { at: NOW } };
+    assert.deepEqual(ids(GHXSearch.filter(R, {}, hidden, "", NOW)), ["govdeals:2-2", "publicsurplus:3"]);
+    assert.equal(GHXSearch.filter(R, { showHidden: true }, hidden, "", NOW).length, 4);
+  });
+
+  test("sort and merge: ending soonest, cheapest, nearest; one row per lot, ended lots dropped", () => {
+    assert.deepEqual(ids(GHXSearch.sort(R, "ending")), ["hibid:1", "bidspotter:4", "govdeals:2-2", "publicsurplus:3"]);
+    assert.deepEqual(ids(GHXSearch.sort(R, "priceLow")), ["govdeals:2-2", "bidspotter:4", "hibid:1", "publicsurplus:3"]);
+    assert.deepEqual(ids(GHXSearch.sort(R, "nearest")).slice(0, 2), ["hibid:1", "bidspotter:4"]);
+    const m = GHXSearch.merge([[R[0], { ...R[0], price: 1 }], [{ id: "x:1", endsAt: NOW - 36e5 }], [R[2]]], NOW);
+    assert.deepEqual(ids(m), ["hibid:1", "publicsurplus:3"]);
+    assert.equal(m[0].price, 4000);
+  });
+
+  test("saved-search alerts: first check only records, later checks report new lots once", () => {
+    const first = GHXSearch.fresh(R.slice(0, 2), [], true);
+    assert.equal(first.fresh.length, 0);
+    const next = GHXSearch.fresh(R, first.seen, false);
+    assert.deepEqual(ids(next.fresh), ["publicsurplus:3", "bidspotter:4"]);
+    assert.equal(GHXSearch.fresh(R, next.seen, false).fresh.length, 0);
+  });
+
+  test("site toggles: GovDeals on by default, list kept through cleanSettings", () => {
+    const d = GH.cleanSettings(undefined);
+    assert.deepEqual([...d.enabledSites], ["govdeals"]);
+    assert.ok(GH.siteEnabled("govdeals", d));
+    assert.ok(!GH.siteEnabled("hibid", d));
+    const s = GH.cleanSettings({ enabledSites: ["hibid", "hibid", "ebay"] });
+    assert.deepEqual([...s.enabledSites], ["hibid", "ebay"]);
+    assert.deepEqual([...GH.cleanSettings({ enabledSites: "junk" }).enabledSites], ["govdeals"]);
+  });
+
+  test("parseResults reads a fetched page that isn't the open one", () => {
+    // The open page is a blank extension page; the results come from a separate document.
+    const ctx = loadPage("publicsurplus/results.html", "https://example.com/blank", ALL);
+    const html = fs.readFileSync(path.join(FIX, "publicsurplus/results.html"), "utf8");
+    const { document: doc } = parseHTML(html, "https://www.publicsurplus.com/sms/browse/search?posting=y&keyWord=ford");
+    const r = ctx.GHSites.byId("publicsurplus").parseResults(doc).map(({ card, ...x }) => x);
+    assert.equal(r.length, 2);
+    assert.equal(r[0].url, "https://www.publicsurplus.com/sms/all,az/auction/view?auc=4101192");
+    assert.equal(r[0].title, "2015 Ford Explorer");
+    assert.equal(r[0].price, 2450);
+  });
+};

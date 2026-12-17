@@ -68,3 +68,17 @@ tr.is-hidden { opacity: .55; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #14324a; color: #fff; padding: 8px 16px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .4s; max-width: 90vw; z-index: 5; }
 #toast.show { opacity: 1; }
 #toast.bad { background: var(--red); }
+
+/* ---------- search all sites (M8) ---------- */
+.xsites { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.xsite { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; background: var(--card); }
+.xsite input { width: auto; margin: 0; }
+.xsite .st { color: var(--muted); }
+.xsite .st.err { color: var(--red); }
+.xsite .st.ok { color: var(--green); }
+.sitelist { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); margin-bottom: 18px; }
+.sitelist label { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--card); }
+.sitelist input { width: auto; margin-top: 3px; grid-row: span 2; }
+.sitelist .meta { color: var(--muted); font-size: 12px; }
+#bidForm .check { display: flex; align-items: center; gap: 6px; }
+#bidForm .check input { width: auto; flex: none; }

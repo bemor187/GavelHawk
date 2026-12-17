@@ -8,6 +8,10 @@ GHGeneric.site({
   id: "municibid", name: "Municibid",
   host: /(^|\.)municibid\.com$/i,
   listing: /\/listing\/(?:details\/)?(\d+)/i,
+  // Search: its Terms of Use bar automated access and access other than a standard browser,
+  // so only in a tab you can see, when you press Search. No background checks either.
+  search: { url: "https://municibid.com/browse?search={q}", mode: "visible" },
+  capabilities: { alerts: false },
   sel: {
     // browse/search rows, checked live 2026-12-16
     card: "article.listing-row",
@@ -16,5 +20,5 @@ GHGeneric.site({
   },
   labels: { endsAt: [/end\s*date/i] },
   verified: "live",
-  notes: "Listing and browse pages read live 2026-12-16; bid box not looked at."
+  notes: "Listing and browse pages read live 2026-12-16; bid box not looked at. Terms bar automated access: pages you open only."
 });
