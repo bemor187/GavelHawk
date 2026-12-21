@@ -106,13 +106,14 @@
 
     <section id="bids">
       <h2>Scheduled bids</h2>
-      <p class="hint">Bidding works on GovDeals only for now (other sites: open the lot and bid there). Chrome must be open and you must be logged in to GovDeals when a bid fires.</p>
+      <p class="hint">GavelHawk bids on GovDeals, and on GSA Auctions, BidSpotter and Public Surplus once you turn them on in Settings &gt; Bidding. BidSpotter and Public Surplus take Bid now only (their terms). Every bid asks you to confirm first. Chrome must be open and you must be signed in to the site when a bid fires.</p>
       <form id="bidForm" class="inline">
-        <input id="bUrl" placeholder="GovDeals listing URL" required>
+        <input id="bUrl" placeholder="Listing URL" required>
         <input id="bAmt" type="number" min="1" placeholder="Bid $" required>
         <select id="bHow" title="When to bid">
           <option value="snipe">Seconds before close</option>
           <option value="at">At a set time</option>
+          <option value="now">Now</option>
         </select>
         <input id="bLead" type="number" min="3" max="60" value="8" title="Seconds before close">
         <input id="bWhen" type="datetime-local" hidden>
@@ -136,6 +137,9 @@
       <h3>Your auction sites</h3>
       <p class="hint">Turn on the sites you use. Only these get the GavelHawk panel, background checks and Search all sites. Changes save right away. You don't need an account on a site to search it; you only need one to bid there.</p>
       <div id="siteList" class="sitelist"></div>
+      <h3>Bidding</h3>
+      <p class="hint">GavelHawk can bid on these sites, but their bid steps have only been read on signed-out pages and tried on fake pages. Turn one on to let GavelHawk bid there. Then do a practice run, and one small real bid you pick, before you count on it. Sites not listed here are track only: their terms ban bots and automated access, or (GovDeals) bidding is already on.</p>
+      <div id="bidSiteList" class="sitelist"></div>
       <h3>Cost and alerts</h3>
       <form id="settingsForm" class="grid">
         <label>Home ZIP <input name="homeZip" pattern="\d{5}" required></label>

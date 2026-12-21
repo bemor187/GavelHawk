@@ -25,6 +25,29 @@
   // Capability of the site behind a URL: "bid", "snipe", "alerts", "track"...
   // Off unless the adapter turns it on.
   const can = (url, cap) => !!forUrl(url)?.capabilities?.[cap];
+  // Bidding from GavelHawk (M9). kind: "now" (one bid, placed right away),
+  // "at" (at a set time) or "snipe" (N seconds before close).
+  // capabilities.bid: true = flow checked live; "unverified" = built from the
+  //   site's logged-out page and fake pages only, so it stays off until the
+  //   owner ticks the site under Settings > Bidding (settings.bidSites).
+  // capabilities.at: set-time bids (defaults to on for a checked site).
+  // capabilities.snipe: seconds-before-close bids.
+  // Each site's terms decide which kinds it gets (see its adapter's bidTerms).
+  const BID_KINDS = ["now", "at", "snipe"];
+  function canBid(siteOrUrl, kind = "now", settings = null) {
+    const s = typeof siteOrUrl === "object" && siteOrUrl ? siteOrUrl : (byId(siteOrUrl) || forUrl(siteOrUrl));
+    const c = (s && s.capabilities) || {};
+    if (!c.bid || !BID_KINDS.includes(kind)) return false;
+    if (c.bid !== true && !((settings && settings.bidSites) || []).includes(s.id)) return false;
+    if (kind === "snipe") return !!c.snipe;
+    if (kind === "at") return c.at != null ? !!c.at : c.bid === true;
+    return true;
+  }
+  // Which bid kinds a site offers at all, ignoring the owner's switch.
+  const bidKinds = (siteOrId) => {
+    const s = typeof siteOrId === "object" && siteOrId ? siteOrId : byId(siteOrId);
+    return s ? BID_KINDS.filter((k) => canBid(s, k, { bidSites: [s.id] })) : [];
+  };
   // Cross-site search (adapter.search = { url: "...{q}...", mode }).
   //   mode "fetch":   the page's own HTML holds the results; the background
   //                   fetches it (no tab) and parses it in the offscreen page.
@@ -77,6 +100,6 @@
     return patterns.some((p) => p.test(body));
   }
 
-  globalThis.GHSites = { register, all, byId, forUrl, recordId, isListingUrl, can, searchUrl, searchMode, SEARCH_MODES };
+  globalThis.GHSites = { register, all, byId, forUrl, recordId, isListingUrl, can, canBid, bidKinds, BID_KINDS, searchUrl, searchMode, SEARCH_MODES };
   globalThis.GHParseUtil = { text, num, zipIn, isVisible, byLabel, pageHas };
 })();

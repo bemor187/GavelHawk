@@ -319,20 +319,101 @@
       return [...out.values()];
     }
 
-    const none = () => ({ input: null, button: null });
+    const bid = bidKit(cfg.bid);
     GHSites.register({
       id: cfg.id, name: cfg.name,
       // Track only until a site's bid flow passes a dry run and an
-      // owner-approved live bid (ROADMAP site adapter loop).
-      capabilities: { track: true, alerts: true, bid: false, snipe: false, account: false, ...(cfg.capabilities || {}) },
+      // owner-approved live bid (ROADMAP site adapter loop). A kit site with a
+      // bid flow ships as bid: "unverified": off until the owner turns it on.
+      capabilities: { track: true, alerts: true, bid: cfg.bid ? "unverified" : false, at: false, snipe: false, account: false,
+        ...(cfg.capabilities || {}) },
       verified: cfg.verified || "url-only",
       notes: cfg.notes || "",
+      // What the site's own terms say about bidding tools, shown in Settings.
+      bidTerms: cfg.bidTerms || null,
       search: cfg.search || null,       // { url: "...{q}...", mode: "fetch" | "tab" | "visible" }, see registry.js
       matches, isListingUrl, listingKey,
       parseListing, parseResults,
-      findBidControls: none, findConfirm: () => null
+      ...bid
     });
   }
 
-  globalThis.GHGeneric = { site, parseWhen, fromLd, ldNodes, meta, priceOf, pctOf, moneyIn, LABELS };
+  // ---------- bid flow (M9) ----------
+  // cfg.bid: {
+  //   input, button: exact selectors of the amount box and the bid button
+  //   opener:   optional button that reveals the bid box (GSA's "Place Bid"),
+  //             openerText: RegExp its label must match
+  //   confirm:  selector of the site's own confirm button, if it has one
+  //   confirmRequired: true when the site always asks to confirm (a modal):
+  //             then GavelHawk can type and press bid early and keep the
+  //             confirm click for the exact moment (snipe staging)
+  //   flow:     "page" (confirm on the same page, default) or "nextpage" (the
+  //             bid button loads a review page that holds the confirm button)
+  //   verifyPage: RegExp for that review page's URL (flow "nextpage")
+  //   placed / failed: extra RegExps for the text a page shows after a bid
+  // }
+  // Never matched as a confirm: buy-now, purchase, cancel or close buttons.
+  const NOT_CONFIRM = /buy\s*(it\s*)?now|purchase|cancel|close|no\b|back|edit|increase|watch/i;
+  const CONFIRM_TEXT = /^\s*(confirm(\s*bid)?|place\s*(my\s*)?bid|submit\s*bid|yes,?\s*(place|submit)?\s*(my\s*)?bid|bid)\s*$/i;
+  const PLACED = [/bid\s*(has\s*been\s*|was\s*)?(placed|accepted|received|submitted)/i, /you\s*are\s*(the\s*)?(current\s*)?high(est)?\s*bidder/i,
+    /you('|’)re\s*(the\s*)?(high(est)?\s*bidder|winning)/i, /thank\s*you\s*for\s*(your\s*)?bid/i];
+  const FAILED = [/outbid/i, /bid\s*(was\s*)?(not|rejected|declined|too\s*low)/i, /must\s*be\s*(at\s*least|greater|higher)/i,
+    /(log|sign)\s*in\s*to\s*bid/i, /please\s*(log|sign)\s*in/i, /not\s*(approved|registered)\s*to\s*bid/i, /auction\s*(has\s*)?(closed|ended)/i];
+
+  function bidKit(b) {
+    const none = { findBidControls: () => ({ input: null, button: null }), findConfirm: () => null };
+    if (!b) return none;
+    const { isVisible } = GHParseUtil;
+    const q = (s) => (s ? document.querySelector(s) : null);
+    const seen = (el) => !!el && isVisible(el);
+    function findBidControls() {
+      const input = q(b.input), button = q(b.button);
+      return { input: seen(input) ? input : null, button: seen(button) ? button : null };
+    }
+    // The control that shows the bid box, when the box is hidden until asked for.
+    const openBidBox = () => {
+      if (findBidControls().input || !b.opener) return null;
+      return [...document.querySelectorAll(b.opener)].find((o) => seen(o) && (!b.openerText || b.openerText.test(text(o)))) || null;
+    };
+    function findConfirm(root = document) {
+      const exact = b.confirm && root.querySelector(b.confirm);
+      if (exact) return isVisible(exact) ? exact : null;
+      // Only buttons inside a dialog, whose whole label is a confirm word.
+      // Never the bid button itself: pressing it twice would bid twice.
+      const bidBtn = (x) => !!(b.button && x.closest(b.button)) || !!(b.opener && x.matches(b.opener));
+      return [...root.querySelectorAll("[role=dialog] button, [role=alertdialog] button, .modal button, .ui.modal .button, dialog button")]
+        .find((x) => isVisible(x) && !bidBtn(x) && CONFIRM_TEXT.test(text(x)) && !NOT_CONFIRM.test(text(x))) || null;
+    }
+    const isBidConfirm = (el) => !!(el && el.closest && ((b.confirm && el.closest(b.confirm)) ||
+      (b.flow !== "nextpage" && !b.confirm && b.button && el.closest(b.button))));
+    const bidAmount = () => { const i = q(b.input); return i ? num(i.value) : null; };
+    // After a bid: "placed", "failed: <text>" or null (can't tell from the page).
+    // before: the page text from just before the bid click. Only words that
+    // weren't already on the page count ("Get an email if you're outbid").
+    function bidOutcome(before = "") {
+      const body = document.body ? document.body.innerText : "";
+      const fresh = (p) => { const m = body.match(p); return m && !(before && p.test(before)) ? m : null; };
+      const fail = [...(b.failed || []), ...FAILED].map(fresh).find(Boolean);
+      if (fail) return "failed: " + fail[0];
+      if ([...(b.placed || []), ...PLACED].some(fresh)) return "placed";
+      return null;
+    }
+    // flow "nextpage": the review page the bid button loads.
+    const isVerifyPage = (url) => !!(b.verifyPage && b.verifyPage.test(String(url)));
+    // Amounts the review page shows, so the confirm is only pressed when the
+    // page is about the amount GavelHawk typed.
+    const amountsShown = () => [...(document.body ? document.body.innerText : "").matchAll(/\$\s*([\d,]+(?:\.\d+)?)/g)]
+      .map((m) => +m[1].replace(/,/g, ""));
+    function findVerifyConfirm() {
+      const exact = b.verifyConfirm && document.querySelector(b.verifyConfirm);
+      if (exact) return isVisible(exact) ? exact : null;
+      return [...document.querySelectorAll("button, input[type=submit], input[type=button], a.button, a.btn")]
+        .find((x) => isVisible(x) && CONFIRM_TEXT.test(text(x) || x.value || "") && !NOT_CONFIRM.test(text(x) || x.value || "")) || null;
+    }
+    return { findBidControls, findConfirm, openBidBox, isBidConfirm, bidAmount, bidOutcome,
+      bidFlow: b.flow || "page", confirmRequired: !!b.confirmRequired,
+      isVerifyPage, amountsShown, findVerifyConfirm, bidSel: b };
+  }
+
+  globalThis.GHGeneric = { site, bidKit, parseWhen, fromLd, ldNodes, meta, priceOf, pctOf, moneyIn, LABELS };
 })();

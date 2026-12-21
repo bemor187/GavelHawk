@@ -1,4 +1,6 @@
-// GSA Auctions (US General Services Administration). Track only.
+// GSA Auctions (US General Services Administration). Bid now, at a set time and
+// seconds before close (M9): its Terms and Conditions (read 2026-12-21) say
+// nothing against bidding tools. Lots extend when bids come in late.
 // URLs verified from live search results (2026-12-15): /auctions/preview/<id>.
 // The site is a JavaScript app (a plain fetch gets an empty shell), so the
 // content script reads the rendered page by labels.
@@ -18,6 +20,19 @@ GHGeneric.site({
     resultLocation: "[class*='_location_']"           // "BATTLE CREEK, MI 49037"
   },
   labels: { endsAt: [/close\s*date/i, /closing\s*time/i] },
+  // Logged out (read live 2026-12-21) a lot shows only a "Place Bid" button
+  // (class usa-button); the amount box appears after it, signed in. Its
+  // markup hasn't been seen, so the box is found by its label and type, and
+  // a confirm step is clicked if one appears. Not run signed in yet.
+  bid: {
+    opener: "button.usa-button",
+    openerText: /^\s*place\s*bid\s*$/i,
+    input: "[role=dialog] input[type=number], [role=dialog] input[inputmode=decimal], .usa-modal input[type=text], input[name*=bid i], input[id*=bid i]",
+    button: "[role=dialog] button[type=submit], .usa-modal button[type=submit], .usa-modal .usa-button:not(.usa-button--outline)",
+    confirmRequired: false
+  },
+  capabilities: { bid: "unverified", at: true, snipe: true },
+  bidTerms: "Bid now, at a set time or seconds before close. GSA Auctions' Terms and Conditions (read 2026-12-21) say nothing against bidding tools. A late bid can extend the lot.",
   verified: "live",
-  notes: "Read live 2026-12-16. Times show no year; the next such date is assumed."
+  notes: "Read live 2026-12-16. Times show no year; the next such date is assumed. Bid box not seen signed in."
 });

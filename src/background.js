@@ -455,11 +455,29 @@ async function fireBid(alarmId) {
     await local.set({ lastBidResult: { title: ok ? "Dry run OK" : "Dry run FAILED", message, url: b.url, at: Date.now(), detail: { dryRun: true } } });
     return notify(ok ? "Dry run OK" : "Dry run FAILED", message, b.url);
   }
-  const res = await ask(tab.id, { type: "placeBid", amount: b.amount });
+  let res = await ask(tab.id, { type: "placeBid", amount: b.amount, kind: b.kind || "at" });
+  // A site whose bid button loads a review page (Public Surplus): the content
+  // script on that page presses its confirm and reports here.
+  if (res?.ok && res.pending) res = await waitVerify(tab.id);
   if (res?.ok) recordBid({ url: b.url, title: b.title }, { amount: b.amount, source: "gavelhawk", autoBid: res.autoBid });
-  if (res?.ok) notify("Bid placed", `${money(b.amount)} on ${b.title || "listing"}` +
-    (res.autoBid ? " (as Autobid max)" : ""), b.url);
-  else notify("Bid FAILED", (res && res.error) || "Couldn't reach the page. Are you logged in?", b.url);
+  const msg = res?.ok ? `${money(b.amount)} on ${b.title || "listing"}` + (res.autoBid ? " (as Autobid max)" : "") +
+    (res.note ? `. ${res.note}` : "") : (res && res.error) || "Couldn't reach the page. Are you logged in?";
+  await local.set({ lastBidResult: { title: res?.ok ? "Bid placed" : "Bid FAILED", message: msg, url: b.url, at: Date.now(), detail: { kind: b.kind || "at" } } });
+  notify(res?.ok ? "Bid placed" : "Bid FAILED", msg, b.url);
+}
+
+// ---------- review pages (M9, bid flow "nextpage") ----------
+// tab id -> { key, amount, at, resolve }. Only a tab GavelHawk just pressed a
+// bid button in gets its review page confirmed, once, within 90 s.
+const verifies = new Map();
+function waitVerify(tabId, ms = 30000) {
+  return new Promise((resolve) => {
+    const v = verifies.get(tabId);
+    if (!v) return resolve({ ok: false, error: "The bid wasn't handed to the review page. Check the tab." });
+    if (v.result) { verifies.delete(tabId); return resolve(v.result); }   // answered already
+    const t = setTimeout(() => { verifies.delete(tabId); resolve({ ok: false, error: "The review page didn't answer. Nothing may have been confirmed; check the tab." }); }, ms);
+    v.resolve = (r) => { clearTimeout(t); verifies.delete(tabId); resolve(r); };
+  });
 }
 
 async function armSnipe(id, b) {
@@ -590,6 +608,24 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         }
         return out;
       }
+      case "expectVerify":
+        // A content script is about to press a bid button that loads a review page.
+        if (!sender.tab) return false;
+        verifies.set(sender.tab.id, { ...(verifies.get(sender.tab.id) || {}), key: msg.key, amount: +msg.amount, at: Date.now() });
+        return true;
+      case "takeVerify": {
+        // The review page asks what it may confirm. Hand it over once.
+        const v = sender.tab && verifies.get(sender.tab.id);
+        if (!v || v.taken || Date.now() - v.at > 90000) return null;
+        v.taken = true;
+        return { amount: v.amount, key: v.key };
+      }
+      case "verifyResult": {
+        const v = sender.tab && verifies.get(sender.tab.id);
+        const r = { ok: !!msg.ok, error: msg.error, note: msg.note, autoBid: msg.autoBid ?? null };
+        if (v && v.resolve) v.resolve(r); else if (v) v.result = r;
+        return true;
+      }
       case "recordBid":
         // Content script saw the user confirm a bid by hand on a listing page.
         return !!(await recordBid(msg.item, { amount: msg.amount, source: "manual", autoBid: msg.autoBid }));
@@ -609,15 +645,25 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       }
       case "scheduleBid": {
         const site = GHSites.forUrl(msg.url);
-        if (!site?.capabilities?.bid || (msg.leadSec && !site.capabilities.snipe))
-          return { error: `GavelHawk can't schedule bids on ${site ? site.name : "this site"} yet (track only).` };
+        // "now": one bid right away; "at": a set time; "snipe": N s before close.
+        const kind = msg.now ? "now" : msg.leadSec ? "snipe" : "at";
+        if (!GHSites.canBid(site, kind, await getSettings())) {
+          const name = site ? site.name : "this site";
+          if (!site?.capabilities?.bid) return { error: `GavelHawk tracks ${name} but doesn't bid there.` };
+          if (!GHSites.canBid(site, kind, { bidSites: [site.id] }))
+            return { error: `${name}'s terms rule out ${kind === "snipe" ? "seconds-before-close" : "set-time"} bids. Use Bid now.` };
+          return { error: `Bidding on ${name} is off. Turn it on in Settings > Bidding first.` };
+        }
+        if (!(+msg.amount > 0)) return { error: "Enter a bid amount." };
         const { bids = {} } = await local.get("bids");
         const id = "bid-" + Date.now();
-        const leadSec = msg.leadSec && msg.endsAt ? +msg.leadSec : null;
-        const when = leadSec ? msg.endsAt - leadSec * 1000 : msg.when;
-        bids[id] = { url: msg.url, amount: msg.amount, when, title: msg.title || "",
+        const leadSec = kind === "snipe" && msg.endsAt ? +msg.leadSec : null;
+        if (kind === "snipe" && !leadSec) return { error: "Closing time unknown." };
+        const when = kind === "now" ? Date.now() : leadSec ? msg.endsAt - leadSec * 1000 : msg.when;
+        bids[id] = { url: msg.url, amount: msg.amount, when, title: msg.title || "", kind,
           ...(leadSec ? { leadSec, endsAt: msg.endsAt } : {}), ...(msg.dryRun ? { dryRun: true } : {}) };
         await local.set({ bids });
+        if (kind === "now") { fireBid(id); return { id }; }
         const alarmAt = leadSec ? Math.max(Date.now() + 500, when - ARM_MS) : when;
         chrome.alarms.create(id, { when: alarmAt });
         // Alarms under 30 s out may be delayed to 30 s (packed extensions), so

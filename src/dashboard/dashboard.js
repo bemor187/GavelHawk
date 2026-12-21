@@ -341,7 +341,21 @@ $("bidRows").addEventListener("click", async (e) => {
 // Bid form: N seconds before close (reads the exact close from the listing in
 // a hidden tab) or at a set time. The first press asks to confirm; a real bid
 // is only placed by the scheduled run, with you logged in.
-const bidHow = () => { const snipe = $("bHow").value === "snipe"; $("bLead").hidden = !snipe; $("bWhen").hidden = snipe; $("bWhen").required = !snipe; };
+const bidHow = () => {
+  const how = $("bHow").value;
+  $("bLead").hidden = how !== "snipe"; $("bWhen").hidden = how !== "at"; $("bWhen").required = how === "at";
+};
+const KIND_NAME = { now: "Bid now", at: "set-time", snipe: "seconds-before-close" };
+// Why a site can't take this kind of bid, or null if it can (M9).
+function bidBlock(url, kind) {
+  const site = GHSites.forUrl(url);
+  if (!site) return "Enter a listing URL from a supported site";
+  if (GHSites.canBid(site, kind, settings)) return null;
+  if (!site.capabilities?.bid) return `GavelHawk tracks ${site.name} but doesn't bid there. Open the lot and bid on the site.`;
+  if (!GHSites.canBid(site, kind, { bidSites: [site.id] }))
+    return `${site.name} only takes ${GHSites.bidKinds(site).map((k) => KIND_NAME[k]).join(" or ")} bids from GavelHawk (its terms).`;
+  return `Bidding on ${site.name} is off. Turn it on in Settings > Bidding first.`;
+}
 $("bHow").onchange = bidHow;
 let bidConfirm = null;
 const resetBidBtn = () => { bidConfirm = null; $("bGo").textContent = "Schedule"; };
@@ -349,20 +363,30 @@ $("bidForm").addEventListener("input", resetBidBtn);
 $("bidForm").onsubmit = async (e) => {
   e.preventDefault();
   const url = $("bUrl").value.trim(), amount = parseFloat($("bAmt").value), dryRun = $("bDry").checked;
-  const snipe = $("bHow").value === "snipe", leadSec = Math.min(60, Math.max(3, parseInt($("bLead").value, 10) || 8));
+  const how = $("bHow").value, snipe = how === "snipe", leadSec = Math.min(60, Math.max(3, parseInt($("bLead").value, 10) || 8));
   if (!GHSites.isListingUrl(url)) return toast("Enter a listing URL from a supported site", true);
-  if (!GHSites.can(url, "bid")) return toast(`GavelHawk tracks ${GHSites.forUrl(url).name} but can't bid there yet. Open the lot and bid on the site.`, true);
+  settings = settings || await getSettings();
+  const why = bidBlock(url, how);
+  if (why) return toast(why, true);
   if (!(amount > 0)) return toast("Enter a bid amount", true);
-  const sig = JSON.stringify([url, amount, dryRun, snipe, leadSec, $("bWhen").value]);
+  const sig = JSON.stringify([url, amount, dryRun, how, leadSec, $("bWhen").value]);
   if (bidConfirm !== sig) {
     bidConfirm = sig;
-    $("bGo").textContent = dryRun ? "Confirm practice run" : `Confirm ${money(amount)} bid`;
+    const where = GHSites.forUrl(url).name;
+    $("bGo").textContent = dryRun ? "Confirm practice run" : how === "now" ? `Confirm ${money(amount)} bid on ${where} now` : `Confirm ${money(amount)} bid`;
     return;
   }
   resetBidBtn();
   const rid = GHSites.recordId(url);
   let title = (rid && (await GHStore.get(rid))?.title) || "";
   let res;
+  if (how === "now") {
+    res = await send({ type: "scheduleBid", url, amount, now: true, title, dryRun });
+    if (res?.error) return toast(res.error, true);
+    toast(dryRun ? "Practice run: opening the lot. It clicks nothing." : `Bidding ${money(amount)} now. The lot opens in a tab; the result shows in the popup and as a notification.`);
+    e.target.reset(); $("bLead").value = 8; bidHow();
+    return;
+  }
   if (snipe) {
     $("bGo").textContent = "Reading close time…"; $("bGo").disabled = true;
     const end = await send({ type: "getEnd", url }).catch(() => null);
@@ -411,7 +435,9 @@ const MODE_NOTE = { fetch: "searched in the background", tab: "searched in a hid
 function siteNote(site) {
   const m = GHSites.searchMode(site);
   const search = m ? MODE_NOTE[m] : "no keyword search link: opens the site's search page";
-  const bid = site.capabilities?.bid ? "bidding from GavelHawk" : "bid on the site";
+  const kinds = GHSites.bidKinds(site);
+  const bid = !kinds.length ? "bid on the site" : site.capabilities.bid === true ? "bidding from GavelHawk"
+    : `bidding from GavelHawk once on in Bidding (${kinds.map((k) => KIND_NAME[k]).join(", ")})`;
   const alerts = site.capabilities?.alerts ? "" : " · no background checks";
   return `${search} · ${bid}${alerts}`;
 }
@@ -421,6 +447,25 @@ async function renderSiteList() {
     <label><input type="checkbox" data-site="${esc(site.id)}" ${s.enabledSites.includes(site.id) ? "checked" : ""}>
       <b>${esc(site.name)}</b><span class="meta">${esc(siteNote(site))}</span></label>`).join("");
 }
+// Settings > Bidding: sites whose bid flow is built but not yet run signed in (M9).
+async function renderBidSiteList() {
+  const s = await getSettings();
+  const list = GHSites.all().filter((site) => site.capabilities?.bid && site.capabilities.bid !== true)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  $("bidSiteList").innerHTML = list.map((site) => `
+    <label><input type="checkbox" data-bidsite="${esc(site.id)}" ${s.bidSites.includes(site.id) ? "checked" : ""}>
+      <b>Let GavelHawk bid on ${esc(site.name)}</b><span class="meta">${esc(site.bidTerms || "")} Not yet tried signed in.</span></label>`).join("")
+    || `<p class="hint">No sites waiting.</p>`;
+}
+$("bidSiteList").addEventListener("change", async (e) => {
+  const id = e.target.dataset.bidsite;
+  if (!id) return;
+  const cur = await getSettings();
+  const on = new Set(cur.bidSites);
+  if (e.target.checked) on.add(id); else on.delete(id);
+  await chrome.storage.local.set({ settings: { ...cur, bidSites: [...on] } });
+  toast(`Bidding on ${GHSites.byId(id).name} ${e.target.checked ? "on. Try a practice run first." : "off."}`);
+});
 $("siteList").addEventListener("change", async (e) => {
   const id = e.target.dataset.site;
   if (!id) return;
@@ -577,7 +622,7 @@ function xRowHtml(r) {
   const s = settings, site = GHSites.byId(r.site);
   const cost = r.price != null && s ? trueCost(r.price, s).total : null;
   const hidden = !!(xHidden[r.id] || r.hidden);
-  const bid = GHSites.can(r.url, "bid") ? `<button class="small" data-x="bid">Bid</button>` : "";
+  const bid = GHSites.bidKinds(GHSites.forUrl(r.url)).length ? `<button class="small" data-x="bid">Bid</button>` : "";
   return `<tr data-id="${esc(r.id)}" class="${hidden ? "is-hidden" : ""}">
     <td>${esc(site?.name || r.site)}</td>
     <td class="title"><a href="${/^https?:\/\//i.test(r.url || "") ? esc(r.url) : "#"}" target="_blank" rel="noopener">${esc(r.title || r.url)}</a></td>
@@ -646,7 +691,12 @@ $("xRows").addEventListener("click", async (e) => {
     r.watched = !!res?.watching; renderX();
   } else if (act === "bid") {
     $("bUrl").value = r.url; resetBidBtn();
+    // Pick a "when" the site's terms allow (BidSpotter, Public Surplus: now only).
+    const kinds = GHSites.bidKinds(GHSites.forUrl(r.url));
+    if (!kinds.includes($("bHow").value)) { $("bHow").value = kinds.includes("snipe") ? "snipe" : kinds[0] || "now"; bidHow(); }
     location.hash = "#bids"; $("bAmt").focus();
+    const why = bidBlock(r.url, $("bHow").value);
+    if (why) toast(why, true);
   }
 });
 $("xHiddenList").addEventListener("click", (e) => {
@@ -670,7 +720,7 @@ $("showTips").onclick = async () => { await chrome.storage.local.remove("tipsDis
 // ---------- live updates ----------
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area === "session") { if (ch.xsearch) { xState = ch.xsearch.newValue || null; renderX(); } return; }
-  if (ch.settings) { renderSiteList(); renderXSites(); }
+  if (ch.settings) { getSettings().then((v) => { settings = v; }); renderSiteList(); renderBidSiteList(); renderXSites(); }
   if (ch.tipsDismissed) renderWelcome();
   if (ch.searchHidden) { xHidden = ch.searchHidden.newValue || {}; renderX(); }
   if (ch.storeRev || ch.settings) reload();
@@ -682,7 +732,7 @@ setInterval(render, 60000); // keep "time left" current
 (async () => {
   customViews = (await chrome.storage.local.get("views")).views || {};
   renderViews();
-  showTab(); loadSettings(); renderSearches(); renderBids(); renderSiteList();
+  showTab(); loadSettings(); renderSearches(); renderBids(); renderSiteList(); renderBidSiteList();
   initX(); renderWelcome();
   await loadAuctions();
 })();

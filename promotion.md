@@ -1,6 +1,6 @@
 # promotion.md — GavelHawk
 
-Last reviewed: 2026-12-17 (America/New_York).
+Last reviewed: 2026-12-21 (America/New_York).
 
 ## What it is
 
@@ -23,6 +23,13 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 - v0.1.2–0.1.3: signed-in bid-control work and timed-bid close-time handling, still without a real placed bid.
 
 ## Build log (newest first)
+
+## 2026-12-21 — Bid on more sites, within each site's rules
+**What's new:** GavelHawk can now bid on GSA Auctions (now, at a set time, or seconds before close), and on BidSpotter and Public Surplus (bid now only). Each new site stays off until you switch it on in Settings > Bidding, and every bid asks you to confirm first. The dashboard's Bids tab has a new "Now" option, and the Bid button on search results picks a kind of bid the site allows.
+**How we got here:** Read the terms of all 11 sites before writing code. Seven ban bots or automated access outright (one names browser extensions), so they stay track only. BidSpotter allows bidding but bans sniping, manual or automated; Public Surplus bans robots that watch its pages, so both get a single bid you start yourself. GSA's terms say nothing against bidding tools.
+**Interesting facts:** Public Surplus's bid button doesn't confirm on the page: it loads a separate review page, so GavelHawk hands the amount across and presses that page's confirm only if the page shows the same number. The same terms that cover AllSurplus also cover GovDeals.
+**Honest limits:** No live bid has been placed on any new site. The GSA bid box and the Public Surplus review page sit behind a sign-in and were never seen; their parts are best guesses tested on fake pages. 70 unit tests pass; the browser load test wasn't run.
+
 
 ## 2026-12-17 — Pick your sites, search them all at once
 **What's new:** Turn on the auction sites you use, then type one search and get one list from all of them, with filters for price, closing time, distance and pickup-only. Hide a lot and it stays out of later searches. Save a search and GavelHawk alerts you to new lots across your sites. Timed bids (GovDeals) can now be set from the dashboard, N seconds before close.

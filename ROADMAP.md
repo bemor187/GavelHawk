@@ -194,8 +194,19 @@ Each site gets a row in the README support table showing which capabilities work
 - [ ] **M8.6** Owner loads the branch and runs a search; check hidden-tab reads and alerts in real use.
 - [ ] **M8.7** GSA Auctions keyword search (its search page takes no keyword in the URL; the official
   api.gsa.gov GSA Auctions API is the likely route, needs an api.data.gov key from the owner).
-Bidding beyond GovDeals: still behind the site adapter loop (dry run + owner-approved live bid per site).
+Bidding beyond GovDeals: see M9 (built, off until the owner turns each site on; adapter loop steps 5 and 6 still the owner's).
 eBay, LiveAuctioneers and Municibid terms bar automated access, so they stay open-the-page only.
+
+### M9: Bidding on more sites (2026-12-21, PR open)
+- [x] **M9.1 Terms check** for all 11 sites: [docs/bidding-terms.md](docs/bidding-terms.md). Allowed: GSA (all kinds),
+  BidSpotter (bid now only: sniping banned), Public Surplus (bid now only: robots that monitor pages banned). Banned: AllSurplus,
+  HiBid, Proxibid, ShopGoodwill (plus eBay, LiveAuctioneers, Municibid from M8).
+- [x] **M9.2 Bid kinds** per site (`capabilities.at`, `capabilities.snipe`) and `GHSites.canBid(site, kind, settings)`.
+- [x] **M9.3 Owner switch:** `capabilities.bid: "unverified"` sites bid only once ticked in Settings > Bidding (`settings.bidSites`).
+- [x] **M9.4 Bid flows** in the kit (`cfg.bid`): same-page confirm (BidSpotter), unknown confirm (GSA), review page (Public Surplus).
+- [x] **M9.5 Bid now** in the dashboard Bids tab; a Bid button on search rows picks a kind the site allows.
+- [x] **M9.6 Tests on fake pages** (tests/unit/09-bidding.js).
+- [ ] **M9.7** Owner: practice run + one small live bid per site (adapter loop steps 5 and 6). Then `bid: true` for that site.
 
 ### M7: Release readiness (owner decides if and when)
 - [ ] Rename descriptions from "GovDeals" to "auctions" (manifest, README, popup).

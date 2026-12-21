@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- FAKE page for unit tests. Bid box ids and classes copied from a live
+     BidSpotter timed lot read 2026-12-21 (logged out); text and amounts made up. -->
+<html><head><title>Forklift | BidSpotter.com</title></head><body>
+<h1 class="lot-title">2005 Forklift</h1>
+<div class="bid-panel">
+  <div><strong>Current bid</strong> <span>310 USD</span></div>
+  <input id="timedBidAmount" name="timedBidAmount" type="text" placeholder="Enter your maximum bid">
+  <a id="timedBidButton" class="ui fluid primary button" href="#">Place Bid</a>
+  <a id="buyItNowSubmitButton" class="button ui primary" href="#">Buy it now</a>
+</div>
+<div class="ui modal" id="confirmModal" style="display:none">
+  <p>Please confirm your bid</p>
+  <button id="timedBidConfirmationButton" class="ui fluid primary button approve">Confirm</button>
+  <button class="ui button cancel">Cancel</button>
+</div>
+<div class="ui modal" id="binModal" style="display:none">
+  <button id="buyItNowConfirmationButton" class="ui button primary approve">Confirm purchase</button>
+</div>
+<p>Get an email if you are outbid.</p>
+<div id="status"></div>
+</body></html>

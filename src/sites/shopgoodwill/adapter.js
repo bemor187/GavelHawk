@@ -2,6 +2,7 @@
 // URLs verified from live search results (2026-12-15): /item/<id>.
 GHGeneric.site({
   id: "shopgoodwill", name: "ShopGoodwill",
+  bidTerms: "Track only. ShopGoodwill's Terms of Use (updated January 22, 2025) ban any browser extension or other automated means it hasn't authorized.",
   host: /(^|\.)shopgoodwill\.com$/i,
   listing: /\/item\/(\d+)/i,
   // Search: JavaScript app (no results in the page HTML, checked 2026-12-16): hidden tab.

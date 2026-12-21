@@ -114,7 +114,16 @@ $("f").onsubmit = async (e) => {
   const amount = parseFloat($("amount").value);
   const lead = $("lead").value;
   if (!isListingUrl(url)) return alert("Enter a listing URL from a supported site (" + GHSites.all().map((s) => s.name).join(", ") + ")");
-  if (!GHSites.can(url, "bid")) return alert(`GavelHawk tracks ${GHSites.forUrl(url).name} but can't bid there yet. Use Watch on the listing page.`);
+  {
+    const site = GHSites.forUrl(url), kind = lead === "custom" ? "at" : "snipe";
+    const { settings } = await chrome.storage.local.get("settings");
+    if (!GHSites.canBid(site, kind, settings || {})) {
+      if (!site.capabilities?.bid) return alert(`GavelHawk tracks ${site.name} but doesn't bid there. Use Watch on the listing page.`);
+      if (!GHSites.canBid(site, kind, { bidSites: [site.id] }))
+        return alert(`${site.name}'s terms rule out timed bids. Use Bid now in the dashboard (Bids tab).`);
+      return alert(`Bidding on ${site.name} is off. Turn it on in Dashboard > Settings > Bidding.`);
+    }
+  }
   if (!(amount > 0)) return alert("Enter a bid amount");
   const title = $("f").dataset.title || "";
   if (lead === "custom") {

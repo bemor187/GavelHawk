@@ -3,6 +3,7 @@
 // HiBid is a JavaScript app: reads the rendered page by labels and JSON-LD.
 GHGeneric.site({
   id: "hibid", name: "HiBid",
+  bidTerms: "Track only. HiBid's Terms of Use (updated November 22, 2022) ban any robot or other automated means to access the site.",
   host: /(^|\.)hibid\.com$/i,
   listing: /\/lot\/(\d+)/i,
   // Search: results are in the page HTML (checked 2026-12-16), robots.txt allows /lots.

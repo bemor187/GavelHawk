@@ -215,7 +215,12 @@
 
   GHSites.register({
     id: "govdeals", name: "GovDeals",
-    capabilities: { track: true, alerts: true, bid: true, snipe: true, account: "unverified" },
+    capabilities: { track: true, alerts: true, bid: true, at: true, snipe: true, account: "unverified" },
+    // Re-read 2026-12-21: the Liquidity Services User Agreement (effective
+    // April 1, 2021) covers GovDeals and says no user may "use spiders,
+    // crawlers, robots or any other similar means to access our Site". The
+    // owner built GovDeals bidding before this was read; it is unchanged.
+    bidTerms: "Bid now, at a set time or seconds before close. Read the Liquidity Services User Agreement (section 2): it says no user may use robots or similar means to access GovDeals.",
     // Search: Angular app (no results in the page HTML, checked 2026-12-16): hidden tab.
     search: { url: "https://www.govdeals.com/en/search?kWord={q}", mode: "tab" },
     matches, isListingUrl, listingKey,
