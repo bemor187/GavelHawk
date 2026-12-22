@@ -39,6 +39,9 @@
       myMaxBid: p.myMaxBid ?? null, myBids: p.myBids || [], finalPrice: p.finalPrice ?? null,
       notes: p.notes || "", notesUpdated: p.notesUpdated ?? null,
       tags: p.tags || [], hidden: !!p.hidden,
+      // Pickup planner (M10.5): last day to collect a win, where it came from
+      // ("page" or "you"), and whether you've collected it.
+      pickupBy: p.pickupBy ?? null, pickupBySource: p.pickupBySource || null, pickedUp: p.pickedUp ?? null,
       firstSeen: p.firstSeen ?? now, lastChecked: p.lastChecked ?? null,
       history: p.history || [], alerts: p.alerts || {}
     };

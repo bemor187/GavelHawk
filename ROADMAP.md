@@ -228,6 +228,18 @@ eBay, LiveAuctioneers and Municibid terms bar automated access, so they stay ope
   $X (n)"; dashboard Past closes tab with search and Remove. Watched lots now get one look after close (lifecycle), so
   their final price is caught; that's one extra background read per watched lot, on sites that allow background reads.
 
+- [x] **M10.5 Pickup planner** (PR C): Pickups tab lists wins not yet collected, soonest deadline first, grouped into
+  trips (wins within 25 mi of each other, setting `pickupGroupMiles`). Deadline read from a "Removal / Pickup deadline"
+  label on the listing (`GHGeneric.pickupDeadline`: last date of a range, "by <date>", "within N (business) days" after
+  close; not yet checked on live pages) or typed by you (yours wins). Picked up button. Export calendar (.ics): all-day
+  event on each deadline with a reminder the day before.
+- [x] **M10.6 uShip shipping-quote button** (PR C): Settings > your uShip tracking link (empty by default = no button;
+  https on uship.com only) and a Show switch. Button on the listing panel and each pickup, opens only on click, labelled
+  "Affiliate link", `rel="sponsored"`. Never on Municibid or LiveAuctioneers listings (terms). **Owner:** apply to uShip's
+  affiliate program; before any Web Store listing, disclose the affiliate link there (store rule). To ship the button to
+  every user, the link would go in `DEFAULT_SETTINGS.ushipLink`.
+- [ ] **M10.7** Owner: load the three PRs in Chrome and try each tool once (see HANDOFF).
+
 ### M7: Release readiness (owner decides if and when)
 - [ ] Rename descriptions from "GovDeals" to "auctions" (manifest, README, popup).
 - [ ] Onboarding page: pick sites, set ZIP/radius/tax.

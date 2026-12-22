@@ -77,7 +77,9 @@
       zip: zipIn(addrText) || zipIn(locText || ""),
       premiumPct: isNaN(premiumPct) ? null : premiumPct,
       highBidder: pageHas(LABELS.highBidder),
-      pickupOnly: pageHas(LABELS.pickupOnly)
+      pickupOnly: pageHas(LABELS.pickupOnly),
+      // Removal deadline by its label (M10.5; not yet checked on a live page).
+      pickupBy: globalThis.GHGeneric ? GHGeneric.pickupByOnPage(parseWhen(endText)) : null
     };
   }
 

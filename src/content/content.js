@@ -350,6 +350,7 @@
         <div class="gh-atbid"></div>
         <div class="gh-budget gh-warn" hidden></div>
         <div class="gh-comps"></div>
+        ${GH.shipQuoteLink(s, site.id) ? `<div class="gh-ship"><a href="${GH.shipQuoteLink(s, site.id).replace(/[&<>"']/g, (ch) => "&#" + ch.charCodeAt(0) + ";")}" target="_blank" rel="noopener sponsored">Get a shipping quote (uShip)</a> <span>Affiliate link</span></div>` : ""}
         <textarea class="gh-note" placeholder="Private note, e.g. rust on frame, max $800">${(rec?.notes || "").replace(/</g, "&lt;")}</textarea>
       </div>`;
     document.body.appendChild(el);

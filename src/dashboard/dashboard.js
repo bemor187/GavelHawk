@@ -562,6 +562,8 @@ $("settingsForm").onsubmit = async (e) => {
     if (!el.name) continue;
     next[el.name] = el.type === "checkbox" ? el.checked : el.type === "number" ? parseFloat(el.value) || 0 : el.value.trim();
   }
+  if (next.ushipLink && !GH.ushipOk(next.ushipLink))
+    return toast("The uShip link must be an https link on uship.com (copy it from uShip's affiliate page).", true);
   if (next.homeZip !== cur.homeZip) {
     // Distances are relative to home, so clear them to be recalculated.
     const recs = await GHStore.all();
@@ -787,6 +789,48 @@ async function renderWelcome() {
 $("welcomeClose").onclick = () => chrome.storage.local.set({ tipsDismissed: true });
 $("showTips").onclick = async () => { await chrome.storage.local.remove("tipsDismissed"); location.hash = "#auctions"; scrollTo(0, 0); };
 
+// ---------- pickups (M10.5) ----------
+const shipBtn = (siteId) => {
+  const link = settings && GH.shipQuoteLink(settings, siteId);
+  return link ? `<a class="shipq" href="${esc(link)}" target="_blank" rel="noopener sponsored">Get a shipping quote (uShip)</a> <span class="meta">Affiliate link</span>` : "";
+};
+const dateIn = (ms) => (ms == null ? "" : ymd(ms));
+async function renderPickups() {
+  settings = settings || await getSettings();
+  const trips = (await send({ type: "pickupPlan" }).catch(() => null)) || [];
+  const n = trips.reduce((a, t) => a + t.items.length, 0);
+  $("pickupCount").textContent = n ? `${n} win${n === 1 ? "" : "s"} to collect in ${trips.length} trip${trips.length === 1 ? "" : "s"}` : "";
+  $("pickupList").innerHTML = n ? trips.map((t, i) => `
+    <div class="card trip">
+      <b>Trip ${i + 1}${t.where ? ": " + esc(t.where) : ""}</b>
+      <div class="meta">${t.items.length} pickup${t.items.length === 1 ? "" : "s"}${t.milesFromHome != null ? ` · about ${esc(t.milesFromHome)} mi from home` : ""}${t.deadline ? ` · first deadline <b>${esc(new Date(t.deadline).toLocaleDateString())}</b>${t.deadline < Date.now() ? ' <span class="far">passed</span>' : ""}` : " · no deadline set"}</div>
+      <ul class="pickups">${t.items.map((r) => `<li data-id="${esc(r.id)}">
+        <a href="${/^https?:\/\//i.test(r.url || "") ? esc(r.url) : "#"}" target="_blank" rel="noopener">${esc(r.title || r.url)}</a>
+        <span class="meta">${esc(siteName(r.site))}${r.finalPrice != null ? " · won for " + money(r.finalPrice) : ""}${r.location ? " · " + esc(r.location) : ""}</span>
+        <label class="meta">Pick up by <input type="date" class="pickBy" value="${esc(dateIn(r.pickupBy))}"></label>
+        <span class="meta">${r.pickupBySource === "page" ? "read from the listing" : r.pickupBySource === "you" ? "set by you" : "not set"}</span>
+        <button class="secondary small pickedUp">Picked up</button> ${shipBtn(r.site)}</li>`).join("")}</ul>
+    </div>`).join("") : `<div class="empty">No wins waiting for pickup. When an auction you bid on is marked Won, it shows here.</div>`;
+}
+$("pickupList").addEventListener("change", async (e) => {
+  if (!e.target.classList.contains("pickBy")) return;
+  const id = e.target.closest("li").dataset.id, v = e.target.value;
+  // Local noon on the day you pick, so time zones can't move it a day.
+  const ms = v ? new Date(v + "T12:00:00").getTime() : null;
+  await send({ type: "setPickup", id, pickupBy: ms });
+});
+$("pickupList").addEventListener("click", async (e) => {
+  if (!e.target.classList.contains("pickedUp")) return;
+  await send({ type: "setPickup", id: e.target.closest("li").dataset.id, pickedUp: true });
+  toast("Marked picked up.");
+});
+$("pickupIcs").onclick = async () => {
+  const r = await send({ type: "pickupIcs" });
+  if (!r?.count) return toast("No pickup deadlines to export yet. Set a date on a win first.", true);
+  download(`gavelhawk-pickups-${today()}.ics`, r.text, "text/calendar");
+  toast(`Exported ${r.count} pickup deadline${r.count === 1 ? "" : "s"}.`);
+};
+
 // ---------- past closes (M10.4) ----------
 const compLine = (r) => r.n ? `Similar past closes: median <b>${money(r.median)}</b> from ${r.n} lot${r.n === 1 ? "" : "s"} (${money(r.low)} to ${money(r.high)})` : "No similar closes saved yet.";
 async function renderComps() {
@@ -814,7 +858,7 @@ chrome.storage.onChanged.addListener((ch, area) => {
   if (ch.settings) { getSettings().then((v) => { settings = v; }); renderSiteList(); renderBidSiteList(); renderXSites(); }
   if (ch.tipsDismissed) renderWelcome();
   if (ch.searchHidden) { xHidden = ch.searchHidden.newValue || {}; renderX(); }
-  if (ch.storeRev || ch.settings) { reload(); renderBudget(); }
+  if (ch.storeRev || ch.settings) { reload(); renderBudget(); renderPickups(); }
   if (ch.searches) renderSearches();
   if (ch.bids) { renderBids(); renderBudget(); }
   if (ch.comps) renderComps();
@@ -826,7 +870,7 @@ setInterval(render, 60000); // keep "time left" current
   customViews = (await chrome.storage.local.get("views")).views || {};
   renderViews();
   showTab(); loadSettings(); renderSearches(); renderBids(); renderLastBid(); renderSiteList(); renderBidSiteList();
-  initX(); renderWelcome(); renderComps();
+  initX(); renderWelcome(); renderComps(); renderPickups();
   await loadAuctions();
   renderBudget();
 })();

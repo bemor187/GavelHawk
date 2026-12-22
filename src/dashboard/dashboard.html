@@ -15,6 +15,7 @@
       <a href="#search">Search all sites</a>
       <a href="#searches">Saved searches <span id="newBadge" class="pill" hidden></span></a>
       <a href="#bids">Scheduled bids</a>
+      <a href="#pickups">Pickups</a>
       <a href="#comps">Past closes</a>
       <a href="#notes">Notes</a>
       <a href="#settings">Settings</a>
@@ -131,6 +132,13 @@
       <div id="lastBid" class="card"><p class="hint">Nothing yet.</p></div>
     </section>
 
+    <section id="pickups">
+      <h2>Pickups</h2>
+      <p class="hint">Auctions you won that still need collecting, soonest deadline first. Wins near each other are grouped into one trip. GavelHawk reads a removal or pickup deadline from the listing when the page shows one; check it there, or type your own. <b>Export calendar</b> gives a file your calendar app can import, with an all-day event on each deadline and a reminder the day before.</p>
+      <div class="actions"><button id="pickupIcs" class="secondary">Export calendar (.ics)</button> <span id="pickupCount" class="hint"></span></div>
+      <div id="pickupList"></div>
+    </section>
+
     <section id="comps">
       <h2>Past closes</h2>
       <p class="hint">What lots went for when they closed, so you know a fair max bid. GavelHawk saves a closing price when an auction it was following (watched or bid on) ends, or when you read a Won/Lost account page. It only knows lots it followed to the end, so the list grows as you use it. The listing panel shows the closest matches for each lot.</p>
@@ -174,6 +182,9 @@
         <label class="check"><input name="notifyWon" type="checkbox"> Notify when won</label>
         <label class="check"><input name="notifyLost" type="checkbox"> Notify when lost</label>
         <label>Budget: most I'll have on open bids, all sites ($, 0 = no limit) <input name="budgetCap" type="number" step="1" min="0"></label>
+        <label>Group pickups within (miles) <input name="pickupGroupMiles" type="number" step="1" min="1"></label>
+        <label class="wide">Your uShip tracking link (from uShip's affiliate program; empty = no button) <input name="ushipLink" type="url" placeholder="https://www.uship.com/..."></label>
+        <label class="check"><input name="showShipQuote" type="checkbox"> Show the "Get a shipping quote" button</label>
         <label class="check"><input name="notifyNewMatches" type="checkbox"> Notify about new lots in saved searches</label>
         <label>Gas price ($/gal, 0 = leave gas out) <input name="gasPrice" type="number" step="0.01" min="0"></label>
         <label>Your vehicle's MPG <input name="gasMpg" type="number" step="0.1" min="1"></label>
@@ -181,6 +192,7 @@
         <div class="actions"><button>Save settings</button> <span id="saved" class="hint"></span></div>
       </form>
       <p class="hint">Buyer's premium varies by seller, so check the listing. Distance is estimated from ZIP codes (straight line × 1.2). True cost adds pickup gas only after you set a gas price: miles × 2 (round trip) ÷ MPG × gas price. It's a rough guess that leaves out tolls, rental trucks and your time.</p>
+      <p class="hint">The shipping-quote button opens uShip only when you click it. It's an affiliate link: if you set one, GavelHawk shows "Affiliate link" next to it, and a Chrome Web Store listing has to say so too. It never shows on Municibid or LiveAuctioneers listings, whose terms bar sending their users to other services.</p>
       <hr>
       <div class="actions">
         <button id="export" class="secondary">Export data</button>
