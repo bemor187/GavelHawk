@@ -128,7 +128,7 @@ $("stats").addEventListener("click", (e) => {
 
 function rowHtml(it) {
   const s = settings;
-  const cost = it.price != null ? trueCost(it.price, it.premiumPct != null ? { ...s, buyerPremiumPct: it.premiumPct } : s).total : null;
+  const cost = it.price != null ? trueCost(it.price, it.premiumPct != null ? { ...s, buyerPremiumPct: it.premiumPct } : s, it.miles ?? null).total : null;
   const label = STATUS_LABEL[it.status] || "—";
   const cls = { winning: "status-win", won: "status-win", outbid: "status-out", lost: "status-out" }[it.status];
   const status = cls ? `<span class="${cls}">${label}</span>` : label;
@@ -287,23 +287,41 @@ async function renderSearches() {
   const list = Object.values(searches);
   const n = list.reduce((a, x) => a + (x.newCount || 0), 0);
   $("newBadge").hidden = !n; $("newBadge").textContent = n;
+  const safe = (u) => (/^https?:\/\//i.test(u || "") ? esc(u) : "#");
+  // Alert switch and the newest matches, shared by both kinds of search.
+  const extras = (x) => `
+      <label class="check small"><input type="checkbox" class="alertOn" ${x.alert !== false ? "checked" : ""}> Notify me about new lots</label>
+      ${(x.newItems || []).length ? `<div class="newitems"><div class="meta"><b>New matches</b> (newest first)</div><ul>${x.newItems.map((it) => `
+        <li><a href="${safe(it.url)}" target="_blank" rel="noopener">${esc(it.title || it.url)}</a>
+          <span class="meta">${it.site ? esc(siteName(it.site)) + " · " : ""}${it.price != null ? money(it.price) + " · " : ""}${it.miles != null ? esc(it.miles) + " mi · " : ""}found ${esc(new Date(it.at).toLocaleString())}</span></li>`).join("")}</ul>
+        <button class="secondary small clearNew">Clear this list</button></div>` : ""}`;
   $("searchList").innerHTML = list.length ? list.map((x) => x.kind === "cross" ? `
     <div class="card" data-id="${esc(x.id)}">
       <b>${esc(x.name)}</b>
       <div class="meta">All your sites: "${esc(x.q)}"${x.filters?.maxPrice ? " · under " + money(x.filters.maxPrice) : ""}${x.newCount ? ` · <b>${x.newCount} new</b>` : ""} · checked ${ago(x.lastChecked)}</div>
+      ${extras(x)}
       <div class="row"><button class="secondary small run">Run now</button>
       <button class="danger small rm">Delete</button></div>
     </div>` : `
     <div class="card" data-id="${esc(x.id)}">
       <b>${esc(x.name)}</b>
       <div class="meta">${esc(GHSites.forUrl(x.url)?.name || "")} · ${x.maxPrice ? "Under " + money(x.maxPrice) + " · " : ""}${(x.seen || []).length} seen · checked ${ago(x.lastChecked)}</div>
-      <div class="row"><a href="${/^https?:\/\//i.test(x.url || "") ? esc(x.url) : "#"}" target="_blank" rel="noopener"><button class="secondary small">Open</button></a>
+      ${extras(x)}
+      <div class="row"><a href="${safe(x.url)}" target="_blank" rel="noopener"><button class="secondary small">Open</button></a>
       <button class="danger small rm">Delete</button></div>
     </div>`).join("") : `<div class="empty">No saved searches yet.</div>`;
 }
+$("searchList").addEventListener("change", (e) => {
+  const card = e.target.closest(".card");
+  if (card && e.target.classList.contains("alertOn")) {
+    send({ type: "setSearchAlert", id: card.dataset.id, on: e.target.checked });
+    toast(e.target.checked ? "You'll get a notification for new lots." : "Muted. New lots still show here.");
+  }
+});
 $("searchList").addEventListener("click", async (e) => {
   const card = e.target.closest(".card");
   if (!card) return;
+  if (e.target.classList.contains("clearNew")) return send({ type: "clearNewItems", id: card.dataset.id });
   const { searches = {} } = await chrome.storage.local.get("searches");
   const x = searches[card.dataset.id];
   if (e.target.classList.contains("run") && x) {
@@ -386,6 +404,15 @@ function bidBlock(url, kind) {
   return `Bidding on ${site.name} is off. Turn it on in Settings > Bidding first.`;
 }
 $("bHow").onchange = bidHow;
+// True cost under the bid box, for the amount you type (M10.2).
+const showBidCost = debounce(async () => {
+  const url = $("bUrl").value.trim(), amount = parseFloat($("bAmt").value);
+  if (!GHSites.isListingUrl(url) || !(amount > 0)) { $("bCost").textContent = ""; return; }
+  const c = await send({ type: "costAt", url, amount }).catch(() => null);
+  $("bCost").textContent = c ? GH.costLine(c) + (c.miles == null && c.gasOn ? " Gas left out: distance unknown until you watch the lot." : "") : "";
+}, 250);
+$("bUrl").addEventListener("input", showBidCost);
+$("bAmt").addEventListener("input", showBidCost);
 let bidConfirm = null;
 const resetBidBtn = () => { bidConfirm = null; $("bGo").textContent = "Schedule"; };
 $("bidForm").addEventListener("input", resetBidBtn);
@@ -649,7 +676,7 @@ function loadXFilters(f, siteIds) {
 }
 function xRowHtml(r) {
   const s = settings, site = GHSites.byId(r.site);
-  const cost = r.price != null && s ? trueCost(r.price, s).total : null;
+  const cost = r.price != null && s ? trueCost(r.price, s, r.miles ?? null).total : null;
   const hidden = !!(xHidden[r.id] || r.hidden);
   const bid = GHSites.bidKinds(GHSites.forUrl(r.url)).length ? `<button class="small" data-x="bid">Bid</button>` : "";
   return `<tr data-id="${esc(r.id)}" class="${hidden ? "is-hidden" : ""}">

@@ -120,6 +120,7 @@
         <label class="check"><input id="bDry" type="checkbox"> Practice run (clicks nothing)</label>
         <button id="bGo">Schedule</button>
       </form>
+      <p id="bCost" class="hint"></p>
       <div class="table-wrap"><table>
         <thead><tr><th>Listing</th><th>Amount</th><th>Fires at</th><th></th></tr></thead>
         <tbody id="bidRows"></tbody>
@@ -155,9 +156,13 @@
         <label class="check"><input name="notifyEnding" type="checkbox"> Notify when ending soon</label>
         <label class="check"><input name="notifyWon" type="checkbox"> Notify when won</label>
         <label class="check"><input name="notifyLost" type="checkbox"> Notify when lost</label>
+        <label class="check"><input name="notifyNewMatches" type="checkbox"> Notify about new lots in saved searches</label>
+        <label>Gas price ($/gal, 0 = leave gas out) <input name="gasPrice" type="number" step="0.01" min="0"></label>
+        <label>Your vehicle's MPG <input name="gasMpg" type="number" step="0.1" min="1"></label>
+        <label class="check"><input name="gasRoundTrip" type="checkbox"> Count gas both ways (round trip)</label>
         <div class="actions"><button>Save settings</button> <span id="saved" class="hint"></span></div>
       </form>
-      <p class="hint">Buyer's premium varies by seller, so check the listing. Distance is estimated from ZIP codes (straight line × 1.2).</p>
+      <p class="hint">Buyer's premium varies by seller, so check the listing. Distance is estimated from ZIP codes (straight line × 1.2). True cost adds pickup gas only after you set a gas price: miles × 2 (round trip) ÷ MPG × gas price. It's a rough guess that leaves out tolls, rental trucks and your time.</p>
       <hr>
       <div class="actions">
         <button id="export" class="secondary">Export data</button>

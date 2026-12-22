@@ -93,3 +93,8 @@ tr.is-hidden { opacity: .55; }
 .xsites.off .hint { margin: 0 4px 0 0; }
 .xadd { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--ink); cursor: pointer; width: auto; }
 .xadd:hover { border-style: solid; }
+.newitems { margin: 6px 0; }
+.newitems ul { margin: 4px 0 6px; padding-left: 18px; max-height: 220px; overflow: auto; }
+.newitems li { margin: 2px 0; }
+.newitems .meta { display: block; }
+label.check.small { font-size: 12px; }

@@ -24,8 +24,8 @@ A Chrome extension that cuts the time you spend on online auctions: [GovDeals](h
 |---|---|
 | **Auctions dashboard** | Every auction you watch, bid on, win or lose in one table: search by keyword, show/hide filters (site, status, category, tag, price, dates, distance), saved views, win-rate stats, CSV/JSON export. |
 | **Status tracking** | Watching → bidding → winning/outbid → won/lost, updated in the background, with a dated history. Bids you place by hand are recorded too. |
-| **Saved-search alerts** | Checks your saved searches in the background and notifies you when new listings appear. |
-| **True cost** | Bid + buyer's premium + sales tax, shown on listings, results and the dashboard. |
+| **New-match alerts** | Checks your saved searches in the background and notifies you when new lots appear. The Saved searches tab lists the newest matches; mute any search on its own. |
+| **True cost** | Bid + buyer's premium + sales tax, plus pickup gas once you set a gas price. Shown on listings, results, the dashboard, and under every bid box for the amount you type. |
 | **Outbid alerts** | Desktop notification when the price passes your bid, plus an "ending soon" alert. |
 | **Quick filters** | Hide listings past your distance limit or marked pickup-only, right on the results page. |
 | **Private notes** | A note box on every listing; notes also show as badges on search results. |
@@ -49,6 +49,10 @@ Everything is changeable in **Dashboard → Settings**:
 | Buyer's premium | 10% (varies by seller, check the listing) |
 | Sales tax | 6.5% |
 | Check every | 30 minutes |
+| Gas price | 0 = gas left out of true cost |
+| Vehicle MPG | 25 |
+| Gas both ways | on |
+| Notify about new lots | on |
 
 Distances are estimated from ZIP codes (straight line × 1.2) using the free [Zippopotam.us](https://zippopotam.us) lookup, cached locally. Settings and data can be exported and imported as JSON.
 

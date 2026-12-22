@@ -24,6 +24,11 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-12-22 — New-match lists and what a bid really costs
+**What's new:** Saved searches now keep a list of the newest lots that matched, with links, and any search can be muted without deleting it. Type an amount in any bid box and GavelHawk says what it really costs: premium, tax and, if you set your gas price and MPG, the gas to go pick it up.
+**How we got here:** Alerts already fired; the gap was seeing which lots they were about once the notification was gone.
+**Honest limits:** Gas is a rough estimate (miles × 2 ÷ MPG × price, distance from ZIP codes), off until you set a gas price. Not yet tried in a real Chrome install; unit tests only.
+
 ## 2026-12-22 — Practice runs that tell you what they saw
 **What's new:** Bidding on GSA Auctions, BidSpotter and Public Surplus is now in the main build (still off until you switch each site on). A practice run now says which amount box and bid button it found on the page. If it finds none, it lists the bid-like parts the page does have, and one button copies that as a short report.
 **How we got here:** Two of the new sites hide their bid steps behind a sign-in, so nobody but the user can see them. The report lets the user's own practice run show what those steps look like, without sharing a password or anything typed.

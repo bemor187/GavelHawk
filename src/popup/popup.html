@@ -39,6 +39,7 @@
         <option value="custom">At a set time…</option>
       </select>
     </div>
+    <div id="cost" class="ends"></div>
     <input id="when" type="datetime-local" class="hidden">
     <label class="check" title="Runs the whole timed bid (opens the listing, times it to the second, notifies you) but never clicks Bid Now or Accept Bid">
       <input id="dry" type="checkbox"> Practice run (no bid is placed)</label>
@@ -68,6 +69,7 @@
     <button id="dash" class="secondary">Open dashboard</button>
     <button id="check" class="secondary">Check now</button>
   </div>
+  <script src="../shared/cost.js"></script>
   <script src="../sites/registry.js"></script>
   <!-- gh:sites -->
   <script src="../sites/generic.js"></script>
