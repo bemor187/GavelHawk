@@ -7,7 +7,8 @@ import "./core/store.js";
 import "./core/migrate.js";
 import "./core/lifecycle.js";
 import "./core/xsearch.js";
-const { GHStore, GHMigrate, GHSites, GHLifecycle, GHXSearch } = globalThis;
+import "./core/alerts.js";
+const { GHStore, GHMigrate, GHSites, GHLifecycle, GHXSearch, GHAlerts } = globalThis;
 const { getSettings, cleanSettings, listingKey, milesBetween, money, siteEnabled } = globalThis.GH;
 
 const local = chrome.storage.local, session = chrome.storage.session;
@@ -267,18 +268,17 @@ async function checkSearches(onlyId) {
       }
       fresh.push(r);
     }
-    srch.seen = [...seen].slice(-1000);
-    srch.lastChecked = Date.now();
-    srch.newCount = (srch.newCount || 0) + (firstRun ? 0 : fresh.length);
-    if (!firstRun && fresh.length) {
-      const top = fresh[0];
-      notify(`${fresh.length} new: ${srch.name}`,
-        `${top.title}${top.price != null ? " — " + money(top.price) : ""}`,
-        fresh.length === 1 ? top.url : srch.url);
-    }
-    // Re-read: a cross-site search may have saved its own state since we started.
+    const site = GHSites.forUrl(srch.url)?.id || null;
+    const freshNow = firstRun ? [] : fresh.map((r) => ({ ...r, site }));
+    // Re-read: you may have muted it, or a cross-site search may have saved its
+    // own state, since we started.
     const { searches: now = {} } = await local.get("searches");
-    if (now[id]) { now[id] = srch; await local.set({ searches: now }); }
+    if (!now[id]) continue;
+    const next = GHAlerts.remember({ ...now[id], seen: [...seen].slice(-1000), lastChecked: Date.now() }, freshNow);
+    now[id] = next;
+    await local.set({ searches: now });
+    const note = GHAlerts.message(next, freshNow, s, money);
+    if (note) notify(note.title, note.body, freshNow.length === 1 ? freshNow[0].url : chrome.runtime.getURL("src/dashboard/dashboard.html#searches"));
   }
   updateBadge();
 }
@@ -407,15 +407,11 @@ async function checkCrossSearch(id, srch, s) {
   const { fresh, seen } = GHXSearch.fresh(kept, srch.seen, firstRun);
   const { searches = {} } = await local.get("searches");
   if (!searches[id]) return;
-  Object.assign(searches[id], { seen, lastChecked: Date.now(), lastCount: kept.length,
-    newCount: (searches[id].newCount || 0) + fresh.length,
-    sites: Object.fromEntries(Object.entries(st.sites).map(([k, v]) => [k, { status: v.status, count: v.count }])) });
+  searches[id] = GHAlerts.remember({ ...searches[id], seen, lastChecked: Date.now(), lastCount: kept.length,
+    sites: Object.fromEntries(Object.entries(st.sites).map(([k, v]) => [k, { status: v.status, count: v.count }])) }, fresh);
   await local.set({ searches });
-  if (fresh.length) {
-    const top = fresh[0];
-    notify(`${fresh.length} new: ${srch.name}`, `${top.title}${top.price != null ? " — " + money(top.price) : ""}`,
-      fresh.length === 1 ? top.url : chrome.runtime.getURL("src/dashboard/dashboard.html#search"));
-  }
+  const note = GHAlerts.message(searches[id], fresh, s, money);
+  if (note) notify(note.title, note.body, fresh.length === 1 ? fresh[0].url : chrome.runtime.getURL("src/dashboard/dashboard.html#searches"));
 }
 
 async function updateBadge() {
@@ -723,6 +719,32 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         polling = true;
         try { await refreshWatchlist(); await checkSearches(); } finally { polling = false; }
         return "done";
+      case "setSearchAlert": {
+        const { searches = {} } = await local.get("searches");
+        if (!searches[msg.id]) return false;
+        searches[msg.id].alert = !!msg.on;
+        await local.set({ searches });
+        return true;
+      }
+      case "clearNewItems": {
+        const { searches = {} } = await local.get("searches");
+        if (!searches[msg.id]) return false;
+        searches[msg.id].newItems = []; searches[msg.id].newCount = 0;
+        await local.set({ searches });
+        updateBadge();
+        return true;
+      }
+      case "costAt": {
+        // True cost of bidding msg.amount on a listing: the record's own premium
+        // and miles when GavelHawk has seen the lot, else your Settings.
+        await ready();
+        const s = await getSettings();
+        const id = recordId(msg.url);
+        const r = id ? await GHStore.get(id) : null;
+        const sc = r?.premiumPct != null ? { ...s, buyerPremiumPct: r.premiumPct } : s;
+        return { ...GH.trueCost(+msg.amount || 0, sc, r?.miles ?? null), premiumPct: sc.buyerPremiumPct,
+          salesTaxPct: s.salesTaxPct, miles: r?.miles ?? null, gasOn: s.gasPrice > 0 };
+      }
       case "clearNew": {
         const { searches = {} } = await local.get("searches");
         Object.values(searches).forEach((x) => (x.newCount = 0));

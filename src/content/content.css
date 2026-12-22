@@ -18,3 +18,5 @@
 #gh-hidden-count { color: #f3c98a; }
 .gh-badge { display: inline-block; margin: 4px 0; padding: 2px 8px; border-radius: 999px; background: #14324a; color: #fff; font: 600 12px/1.6 system-ui, sans-serif; }
 .gh-hidden { display: none !important; }
+#gh-panel .gh-atbid { color: #3a434c; font-size: 12px; }
+#gh-panel .gh-atbid:empty { display: none; }

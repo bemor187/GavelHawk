@@ -212,6 +212,14 @@ eBay, LiveAuctioneers and Municibid terms bar automated access, so they stay ope
   Bids tab under "Last bid or practice run" with **Copy report**. Practice snipes now fail when the box isn't there.
   Checklist: docs/bidding-terms.md.
 
+### M10: Buyer tools (2026-12-22, owner: "take care of all of this" for the five feature ideas + uShip)
+- [x] **M10.1 New-match alerts** (PR A): saved searches (one site or all sites) keep their newest 25 matches, listed on
+  the Saved searches tab with Clear this list; each search has its own "Notify me" switch; Settings has
+  "Notify about new lots in saved searches". Background reads follow the same per-site rules as before.
+- [x] **M10.2 True cost with pickup gas** (PR A): optional gas line (miles × 2 ÷ MPG × gas price), off until a gas price
+  is set. Shown on the listing panel, search badges, dashboard, and as "A $X bid really costs $Y" under the bid box in the
+  popup, the dashboard Bids tab and the panel's My bid box.
+
 ### M7: Release readiness (owner decides if and when)
 - [ ] Rename descriptions from "GovDeals" to "auctions" (manifest, README, popup).
 - [ ] Onboarding page: pick sites, set ZIP/radius/tax.
@@ -232,3 +240,4 @@ eBay, LiveAuctioneers and Municibid terms bar automated access, so they stay ope
 | 2026-12-17 | LiveAuctioneers and Municibid treated like eBay (terms ban automated access): visible tabs on click only, no background checks | Claude (from site terms) |
 | pending | Autobid on or off for scheduled bids (M1.5) | Owner |
 | pending | Site order for M6 | Owner |
+| 2026-12-22 | Pickup gas back in true cost as an opt-in line (off until a gas price is set); M1.2 removed the always-on estimator | Owner asked for the feature list; Claude chose off by default |

@@ -9,6 +9,12 @@ parts; Bids tab "Last bid or practice run" + Copy report; practice snipes fail w
 docs/bidding-terms.md. 73 unit tests (3 new). Still nothing run signed in, no bids. Skipped sites' terms re-checked
 2026-12-21: each bans robots/automated means outright, with no carve-out for a bid the user confirms, so they stay track only.
 
+## Buyer tools 2026-12-22 (Claude, M10, three stacked PRs, not merged)
+Owner said "take care of all of this" for five feature ideas and a uShip button. No sign-ins, no bids, no store publishing.
+- **PR A `feat/alerts-true-cost`:** M10.1 new-match lists + per-search mute (`src/core/alerts.js`, `searches[id].newItems`,
+  `alert`), M10.2 opt-in pickup gas (`gasPrice` 0 = off, `gasMpg` 25, `gasRoundTrip`), `GH.costLine`, `costAt` message.
+- Not verified: the extension loaded in Chrome with these changes; `tests/load.py` (Playwright not installed).
+
 ## Bidding on more sites 2026-12-21 (Claude, branch `feat/more-bidding`, stacked on `feat/cross-site-search` / PR #2, PR open, not merged)
 Owner asked: "make bidding work for all of sites you can". No sign-ins, no bids, nothing clicked on a live site.
 

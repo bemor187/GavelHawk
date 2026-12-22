@@ -95,7 +95,16 @@ chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => {
     loadEnd(t.url, t.id);
   }
 });
-$("url").onchange = () => loadEnd($("url").value.trim());
+$("url").onchange = () => { loadEnd($("url").value.trim()); showCost(); };
+// True cost of the amount you type: premium, tax and (if set) pickup gas.
+let costSeq = 0;
+async function showCost() {
+  const seq = ++costSeq, url = $("url").value.trim(), amount = parseFloat($("amount").value);
+  if (!isListingUrl(url) || !(amount > 0)) { $("cost").textContent = ""; return; }
+  const c = await send({ type: "costAt", url, amount }).catch(() => null);
+  if (seq === costSeq) $("cost").textContent = c ? GH.costLine(c) : "";
+}
+$("amount").addEventListener("input", showCost);
 
 // Remember the last lead time picked.
 chrome.storage.local.get("lastLead").then(({ lastLead }) => { if (lastLead) $("lead").value = lastLead; onLead(); });
@@ -140,6 +149,7 @@ $("f").onsubmit = async (e) => {
     await send({ type: "scheduleBid", url, amount, title, endsAt: end.endsAt, leadSec: +lead, ...(dryRun ? { dryRun } : {}) });
   }
   $("amount").value = "";
+  showCost();
   refresh();
 };
 $("dash").onclick = () => chrome.runtime.openOptionsPage();

@@ -14,6 +14,11 @@
     notifyEnding: true,
     notifyWon: true,
     notifyLost: true,
+    notifyNewMatches: true,  // saved searches: notify on new lots (each search can also be muted)
+    // Pickup gas in true cost. Off until you set a gas price (0 = off).
+    gasPrice: 0,             // $ per gallon
+    gasMpg: 25,              // your vehicle's miles per gallon (with the trailer, if you tow)
+    gasRoundTrip: true,      // count the drive home too
     // Auction sites you use (Dashboard -> Settings). Only these get the panel,
     // background checks and cross-site search. New installs start with GovDeals;
     // an update also turns on every site you already have auctions from.
@@ -40,15 +45,37 @@
     return cleanSettings(settings);
   }
 
-  // True cost = bid + buyer's premium + sales tax (on bid + premium).
-  function trueCost(price, s) {
+  // Gas to drive to the pickup: miles (one way) -> { gas, tripMiles } or null when
+  // gas is off (no gas price set), the distance is unknown or mpg is missing.
+  function gasCost(miles, s) {
+    const price = +s?.gasPrice, mpg = +s?.gasMpg;
+    if (miles == null || isNaN(+miles) || !(price > 0) || !(mpg > 0)) return null;
+    const tripMiles = +miles * (s.gasRoundTrip === false ? 1 : 2);
+    return { gas: (tripMiles / mpg) * price, tripMiles };
+  }
+
+  // True cost = bid + buyer's premium + sales tax (on bid + premium), plus pickup
+  // gas when you pass the listing's miles and have set a gas price.
+  function trueCost(price, s, miles) {
     const premium = price * (s.buyerPremiumPct / 100);
     const tax = (price + premium) * (s.salesTaxPct / 100);
-    return { price, premium, tax, total: price + premium + tax };
+    const out = { price, premium, tax, total: price + premium + tax };
+    const g = miles === undefined ? null : gasCost(miles, s);
+    if (g) { out.gas = g.gas; out.tripMiles = g.tripMiles; out.total += g.gas; }
+    return out;
   }
 
   const money = (n) =>
     n == null || isNaN(n) ? "—" : "$" + n.toLocaleString(undefined, { maximumFractionDigits: 0 });
+
+  // One line for "what this bid really costs", e.g. under a bid box.
+  // c is trueCost() output (+ premiumPct/salesTaxPct when known).
+  function costLine(c) {
+    if (!c || !(c.price > 0)) return "";
+    const parts = [`premium ${money(c.premium)}`, `tax ${money(c.tax)}`];
+    if (c.gas != null) parts.push(`gas ${money(c.gas)} (${Math.round(c.tripMiles)} mi)`);
+    return `A ${money(c.price)} bid really costs ${money(c.total)}: ${parts.join(", ")}.`;
+  }
 
   function timeLeft(endsAt) {
     if (!endsAt) return "—";
@@ -152,5 +179,5 @@
   // Is this site turned on in Settings? (site id, settings from getSettings)
   const siteEnabled = (id, s) => !!id && (s?.enabledSites || DEFAULT_SETTINGS.enabledSites).includes(id);
 
-  globalThis.GH = { placePath, siteEnabled, DEFAULT_SETTINGS, cleanSettings, getSettings, trueCost, money, timeLeft, listingKey, milesBetween };
+  globalThis.GH = { placePath, gasCost, placeLatLon, siteEnabled, DEFAULT_SETTINGS, cleanSettings, getSettings, trueCost, costLine, money, timeLeft, listingKey, milesBetween };
 })();
