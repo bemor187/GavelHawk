@@ -6,6 +6,9 @@ GHGeneric.site({
   id: "gsaauctions", name: "GSA Auctions",
   host: /(^|\.)gsaauctions\.gov$/i,
   listing: /\/auctions\/(?:preview|details?)\/(\d+)/i,
+  // Search: the search page takes no keyword in its address (checked 2026-12-16), so the
+  // dashboard links to it instead of reading it.
+  search: { url: null, home: "https://www.gsaauctions.gov/auctions/search" },
   sel: {
     // checked live 2026-12-16; the search page's class names carry build
     // hashes ("_dateValue_bah3i_1635"), so match on the stable part only

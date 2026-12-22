@@ -6,6 +6,8 @@ GHGeneric.site({
   id: "ebay", name: "eBay",
   host: /(^|\.)ebay\.(com|ca|co\.uk|com\.au)$/i,
   listing: /\/itm\/(?:[^/?#]+\/)?(\d{9,})/i,
+  // Search: terms bar automated access, so only in a tab you can see, when you press Search.
+  search: { url: "https://www.ebay.com/sch/i.html?_nkw={q}&LH_Auction=1", mode: "visible" },
   sel: {
     // search results, checked live 2026-12-16 (older and newer card markup)
     card: "li.su-item-card, li.s-item, li.s-card",

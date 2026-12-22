@@ -216,6 +216,8 @@
   GHSites.register({
     id: "govdeals", name: "GovDeals",
     capabilities: { track: true, alerts: true, bid: true, snipe: true, account: "unverified" },
+    // Search: Angular app (no results in the page HTML, checked 2026-12-16): hidden tab.
+    search: { url: "https://www.govdeals.com/en/search?kWord={q}", mode: "tab" },
     matches, isListingUrl, listingKey,
     parseListing, parseResults, findBidControls, findConfirm, autoBidOn, readApi,
     isBidConfirm, bidAmount, readAccountPages,

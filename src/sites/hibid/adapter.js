@@ -5,6 +5,8 @@ GHGeneric.site({
   id: "hibid", name: "HiBid",
   host: /(^|\.)hibid\.com$/i,
   listing: /\/lot\/(\d+)/i,
+  // Search: results are in the page HTML (checked 2026-12-16), robots.txt allows /lots.
+  search: { url: "https://hibid.com/lots?q={q}", mode: "fetch" },
   sel: {
     // checked live 2026-12-16
     price: ".lot-high-bid",                           // "High Bid: 0.00 USD"

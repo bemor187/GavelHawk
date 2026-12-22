@@ -302,11 +302,23 @@
     }
     if (!isListing()) { clearTimeout(timer); timer = setTimeout(decorateResults, 600); }
   }
-  // Skip UI in tabs the background opened just to read data.
-  chrome.runtime.sendMessage({ type: "isWorkerTab" }).then((isWorker) => {
-    if (isWorker) return;
+  // Skip UI in tabs the background opened just to read data, and on sites
+  // that are off in Settings > Your auction sites (it shows up as soon as
+  // the site is turned on). The background can still ask this page for data.
+  let started = false;
+  function start() {
+    if (started) return;
+    started = true;
     route();
     new MutationObserver(route).observe(document.body, { childList: true, subtree: true });
-    chrome.storage.onChanged.addListener((ch) => { if (ch.settings && isListing()) renderPanel(); });
+  }
+  chrome.runtime.sendMessage({ type: "isWorkerTab" }).then(async (isWorker) => {
+    if (isWorker) return;
+    if (GH.siteEnabled(site.id, await getSettings())) start();
+    chrome.storage.onChanged.addListener((ch) => {
+      if (!ch.settings) return;
+      if (!started && GH.siteEnabled(site.id, ch.settings.newValue)) start();
+      else if (started && isListing()) renderPanel();
+    });
   }).catch(() => {});
 })();

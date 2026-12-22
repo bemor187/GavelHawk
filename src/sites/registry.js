@@ -25,6 +25,24 @@
   // Capability of the site behind a URL: "bid", "snipe", "alerts", "track"...
   // Off unless the adapter turns it on.
   const can = (url, cap) => !!forUrl(url)?.capabilities?.[cap];
+  // Cross-site search (adapter.search = { url: "...{q}...", mode }).
+  //   mode "fetch":   the page's own HTML holds the results; the background
+  //                   fetches it (no tab) and parses it in the offscreen page.
+  //   mode "tab":     a JavaScript app; read in a hidden tab that closes after.
+  //   mode "visible": the site's terms bar automated reading; open a tab the
+  //                   user can see, only when they press Search, and leave it open.
+  // No search (or no url) means the dashboard links to the site's own search.
+  const SEARCH_MODES = ["fetch", "tab", "visible"];
+  function searchUrl(idOrSite, q) {
+    const s = typeof idOrSite === "string" ? byId(idOrSite) : idOrSite;
+    if (!s || !s.search || !s.search.url) return null;
+    return s.search.url.replace(/\{q\}/g, encodeURIComponent(String(q || "").trim()));
+  }
+  const searchMode = (idOrSite) => {
+    const s = typeof idOrSite === "string" ? byId(idOrSite) : idOrSite;
+    const m = s && s.search && s.search.url && s.search.mode;
+    return SEARCH_MODES.includes(m) ? m : null;
+  };
 
   // ---------- parsing helpers for adapters ----------
   const text = (el) => (el ? el.innerText || el.textContent || "" : "").trim();
@@ -59,6 +77,6 @@
     return patterns.some((p) => p.test(body));
   }
 
-  globalThis.GHSites = { register, all, byId, forUrl, recordId, isListingUrl, can };
+  globalThis.GHSites = { register, all, byId, forUrl, recordId, isListingUrl, can, searchUrl, searchMode, SEARCH_MODES };
   globalThis.GHParseUtil = { text, num, zipIn, isVisible, byLabel, pageHas };
 })();
