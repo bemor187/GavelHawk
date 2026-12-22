@@ -2,6 +2,13 @@
 
 **Standing rule for every agent:** After each work session, add detailed updates (what changed, what works, what's next, honest limits) to `promotion.md` for the promotion team. Then re-add this exact note to the top of this handoff file whenever you rewrite it.
 
+## Practice report 2026-12-22 (Claude, branch `feat/bid-practice-report`, PR open, not merged)
+PR #2 and PR #3 were merged on the owner's word ("Merge PR 2 and 3"): main 35ac5d7, 70 local tests (GitHub Actions off until Jan 1).
+Owner then said "Continue with bidding". Added M9.8: practice runs name the bid parts found or list the page's bid-like
+parts; Bids tab "Last bid or practice run" + Copy report; practice snipes fail without a bid box; per-site checklist in
+docs/bidding-terms.md. 73 unit tests (3 new). Still nothing run signed in, no bids. Skipped sites' terms re-checked
+2026-12-21: each bans robots/automated means outright, with no carve-out for a bid the user confirms, so they stay track only.
+
 ## Bidding on more sites 2026-12-21 (Claude, branch `feat/more-bidding`, stacked on `feat/cross-site-search` / PR #2, PR open, not merged)
 Owner asked: "make bidding work for all of sites you can". No sign-ins, no bids, nothing clicked on a live site.
 

@@ -24,6 +24,11 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-12-22 — Practice runs that tell you what they saw
+**What's new:** Bidding on GSA Auctions, BidSpotter and Public Surplus is now in the main build (still off until you switch each site on). A practice run now says which amount box and bid button it found on the page. If it finds none, it lists the bid-like parts the page does have, and one button copies that as a short report.
+**How we got here:** Two of the new sites hide their bid steps behind a sign-in, so nobody but the user can see them. The report lets the user's own practice run show what those steps look like, without sharing a password or anything typed.
+**Honest limits:** Still no live bid on any new site. The report never includes what's typed in a box or any password field; it's ids, names, classes and button labels. 73 unit tests pass on fake pages.
+
 ## 2026-12-21 — Bid on more sites, within each site's rules
 **What's new:** GavelHawk can now bid on GSA Auctions (now, at a set time, or seconds before close), and on BidSpotter and Public Surplus (bid now only). Each new site stays off until you switch it on in Settings > Bidding, and every bid asks you to confirm first. The dashboard's Bids tab has a new "Now" option, and the Bid button on search results picks a kind of bid the site allows.
 **How we got here:** Read the terms of all 11 sites before writing code. Seven ban bots or automated access outright (one names browser extensions), so they stay track only. BidSpotter allows bidding but bans sniping, manual or automated; Public Surplus bans robots that watch its pages, so both get a single bid you start yourself. GSA's terms say nothing against bidding tools.

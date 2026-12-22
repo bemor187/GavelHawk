@@ -335,6 +335,35 @@ async function renderBids() {
     <td><button class="danger small rm">Cancel</button></td></tr>`).join("")
     : `<tr><td colspan="4" class="empty">No bids scheduled.</td></tr>`;
 }
+// Last bid or practice run, with what the page had (M9.8). "Copy report"
+// gives text to paste to whoever fixes a site's selectors: no amounts typed,
+// no account details, only element ids, names, classes and labels.
+async function renderLastBid() {
+  const { lastBidResult: r } = await chrome.storage.local.get("lastBidResult");
+  if (!r) { $("lastBid").innerHTML = `<p class="hint">Nothing yet.</p>`; return; }
+  const rep = r.detail && r.detail.report;
+  const row = (k, v) => (v ? `<div><b>${esc(k)}</b> ${esc(v)}</div>` : "");
+  $("lastBid").innerHTML = `
+    <div><b class="${/FAILED/.test(r.title) ? "status-out" : "status-win"}">${esc(r.title)}</b> · ${esc(new Date(r.at).toLocaleString())}</div>
+    <div>${esc(r.message)}</div>
+    ${r.url && /^https?:\/\//i.test(r.url) ? `<div><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a></div>` : ""}
+    ${rep ? `<div class="meta">
+      ${row("Site", GHSites.byId(rep.site)?.name || rep.site)}
+      ${row("Amount box", rep.input || (rep.opener ? "behind " + rep.opener : "not found"))}
+      ${row("Bid button", rep.button || (rep.opener ? "behind " + rep.opener : "not found"))}
+      ${row("Confirm", rep.confirmStep)}
+      ${rep.signInLinkSeen ? row("Note", "the page shows a sign-in link: you may be signed out") : ""}
+      ${rep.candidates && rep.candidates.length ? `<div><b>Bid-like parts on the page</b><ul>${rep.candidates.map((c) => `<li><code>${esc(c)}</code></li>`).join("")}</ul></div>` : ""}
+    </div><button class="secondary small" id="copyBidReport">Copy report</button>` : ""}`;
+  const btn = $("copyBidReport");
+  if (btn) btn.onclick = async () => {
+    const text = [`GavelHawk practice report (${r.title}, ${new Date(r.at).toISOString()})`, r.message,
+      `site: ${rep.site}`, `page: ${rep.url}`, `amount box: ${rep.input || "not found"}`, `bid button: ${rep.button || "not found"}`,
+      `opener: ${rep.opener || "none"}`, `confirm: ${rep.confirmStep}`, `sign-in link seen: ${rep.signInLinkSeen}`,
+      ...(rep.candidates || []).map((c) => `candidate: ${c}`)].join("\n");
+    try { await navigator.clipboard.writeText(text); toast("Report copied."); } catch { toast("Couldn't copy. Select the text instead.", true); }
+  };
+}
 $("bidRows").addEventListener("click", async (e) => {
   if (e.target.classList.contains("rm")) await send({ type: "cancelBid", id: e.target.closest("tr").dataset.id });
 });
@@ -726,13 +755,14 @@ chrome.storage.onChanged.addListener((ch, area) => {
   if (ch.storeRev || ch.settings) reload();
   if (ch.searches) renderSearches();
   if (ch.bids) renderBids();
+  if (ch.lastBidResult) renderLastBid();
   if (ch.views) { customViews = ch.views.newValue || {}; renderViews(); }
 });
 setInterval(render, 60000); // keep "time left" current
 (async () => {
   customViews = (await chrome.storage.local.get("views")).views || {};
   renderViews();
-  showTab(); loadSettings(); renderSearches(); renderBids(); renderSiteList(); renderBidSiteList();
+  showTab(); loadSettings(); renderSearches(); renderBids(); renderLastBid(); renderSiteList(); renderBidSiteList();
   initX(); renderWelcome();
   await loadAuctions();
 })();

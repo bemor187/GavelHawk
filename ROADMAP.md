@@ -197,7 +197,7 @@ Each site gets a row in the README support table showing which capabilities work
 Bidding beyond GovDeals: see M9 (built, off until the owner turns each site on; adapter loop steps 5 and 6 still the owner's).
 eBay, LiveAuctioneers and Municibid terms bar automated access, so they stay open-the-page only.
 
-### M9: Bidding on more sites (2026-12-21, PR open)
+### M9: Bidding on more sites (2026-12-21, merged 2026-12-22 as PR #3)
 - [x] **M9.1 Terms check** for all 11 sites: [docs/bidding-terms.md](docs/bidding-terms.md). Allowed: GSA (all kinds),
   BidSpotter (bid now only: sniping banned), Public Surplus (bid now only: robots that monitor pages banned). Banned: AllSurplus,
   HiBid, Proxibid, ShopGoodwill (plus eBay, LiveAuctioneers, Municibid from M8).
@@ -207,6 +207,10 @@ eBay, LiveAuctioneers and Municibid terms bar automated access, so they stay ope
 - [x] **M9.5 Bid now** in the dashboard Bids tab; a Bid button on search rows picks a kind the site allows.
 - [x] **M9.6 Tests on fake pages** (tests/unit/09-bidding.js).
 - [ ] **M9.7** Owner: practice run + one small live bid per site (adapter loop steps 5 and 6). Then `bid: true` for that site.
+- [x] **M9.8 Practice report** (2026-12-22, PR open): a practice run says which amount box and bid button it found, and if
+  none, lists the page's bid-like parts (ids, names, classes, labels; never typed values or password boxes). Shown in the
+  Bids tab under "Last bid or practice run" with **Copy report**. Practice snipes now fail when the box isn't there.
+  Checklist: docs/bidding-terms.md.
 
 ### M7: Release readiness (owner decides if and when)
 - [ ] Rename descriptions from "GovDeals" to "auctions" (manifest, README, popup).
