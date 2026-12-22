@@ -101,9 +101,14 @@ let costSeq = 0;
 async function showCost() {
   const seq = ++costSeq, url = $("url").value.trim(), amount = parseFloat($("amount").value);
   if (!isListingUrl(url) || !(amount > 0)) { $("cost").textContent = ""; return; }
-  const c = await send({ type: "costAt", url, amount }).catch(() => null);
-  if (seq === costSeq) $("cost").textContent = c ? GH.costLine(c) : "";
+  const [c, b] = await Promise.all([send({ type: "costAt", url, amount }).catch(() => null),
+    send({ type: "budget", url, amount }).catch(() => null)]);
+  if (seq !== costSeq) return;
+  $("cost").textContent = [c ? GH.costLine(c) : "", b?.warning || ""].filter(Boolean).join(" ");
+  $("cost").classList.toggle("bad", !!b?.over);
 }
+// Over your budget cap: the first press warns, the second schedules (M10.3).
+let budgetOk = null;
 $("amount").addEventListener("input", showCost);
 
 // Remember the last lead time picked.
@@ -134,6 +139,19 @@ $("f").onsubmit = async (e) => {
     }
   }
   if (!(amount > 0)) return alert("Enter a bid amount");
+  if (!$("dry").checked) {
+    const b = await send({ type: "budget", url, amount }).catch(() => null);
+    const sig = url + "|" + amount;
+    if (b?.over && budgetOk !== sig) {
+      budgetOk = sig;
+      $("cost").textContent = b.warning + " Press again to schedule anyway.";
+      $("cost").classList.add("bad");
+      $("submit").textContent = "Schedule anyway";
+      return;
+    }
+  }
+  budgetOk = null;
+  $("submit").textContent = $("dry").checked ? "Schedule practice run" : "Schedule bid";
   const title = $("f").dataset.title || "";
   if (lead === "custom") {
     // Practice runs only exist for "N s before close"; never let a ticked

@@ -98,3 +98,5 @@ tr.is-hidden { opacity: .55; }
 .newitems li { margin: 2px 0; }
 .newitems .meta { display: block; }
 label.check.small { font-size: 12px; }
+.budgetline { margin: 4px 0 8px; }
+#compResult ul { padding-left: 18px; }

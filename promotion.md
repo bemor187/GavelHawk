@@ -24,6 +24,11 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-12-22 — A budget across sites, and what similar lots went for
+**What's new:** Set one budget for all your open bids, on every site. GavelHawk adds up your max bids and scheduled bids, shows how much is left, and asks for a second press before a bid takes you over. The listing panel now shows what similar lots closed for (median and range), from lots GavelHawk followed to the end.
+**How we got here:** Bidding on several sites at once makes it easy to lose track of the total, and a fair max bid is easier with past prices in front of you.
+**Honest limits:** Past closes only include lots GavelHawk watched or bid on until they closed, so the list starts empty and grows with use. Matching is by title words, so check the matches. The budget warns; it never stops a bid. Unit tests only; not yet tried in a real Chrome install.
+
 ## 2026-12-22 — New-match lists and what a bid really costs
 **What's new:** Saved searches now keep a list of the newest lots that matched, with links, and any search can be muted without deleting it. Type an amount in any bid box and GavelHawk says what it really costs: premium, tax and, if you set your gas price and MPG, the gas to go pick it up.
 **How we got here:** Alerts already fired; the gap was seeing which lots they were about once the notification was gone.

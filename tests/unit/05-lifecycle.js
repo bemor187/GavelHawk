@@ -45,5 +45,7 @@ module.exports = ({ test, assert, loadScripts }) => {
     assert.equal(L.needsRefresh(rec({ endsAt: NOW - 1000, myMaxBid: 5, lastChecked: NOW - 5000 }), NOW), true, "one look after close");
     assert.equal(L.needsRefresh(rec({ endsAt: NOW - 1000, myMaxBid: 5, lastChecked: NOW - 10 }), NOW), false);
     assert.equal(L.needsRefresh(rec({ endsAt: NOW - 2 * 86400000, myMaxBid: 5 }), NOW), false, "give up after a day");
+    assert.equal(L.needsRefresh(rec({ endsAt: NOW - 1000, lastChecked: NOW - 5000 }), NOW), true, "watched lot: one look after close");
+    assert.equal(L.needsRefresh(rec({ endsAt: NOW - 1000, watched: false, lastChecked: NOW - 5000 }), NOW), false);
   });
 };

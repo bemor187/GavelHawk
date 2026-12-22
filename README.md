@@ -26,6 +26,8 @@ A Chrome extension that cuts the time you spend on online auctions: [GovDeals](h
 | **Status tracking** | Watching → bidding → winning/outbid → won/lost, updated in the background, with a dated history. Bids you place by hand are recorded too. |
 | **New-match alerts** | Checks your saved searches in the background and notifies you when new lots appear. The Saved searches tab lists the newest matches; mute any search on its own. |
 | **True cost** | Bid + buyer's premium + sales tax, plus pickup gas once you set a gas price. Shown on listings, results, the dashboard, and under every bid box for the amount you type. |
+| **Budget cap** | Set the most you want riding on open bids across every site; GavelHawk shows the running total and warns before a bid takes you over. |
+| **Past closes** | Saves what lots went for when they closed and shows similar past closes on each listing, so you know a fair max bid. |
 | **Outbid alerts** | Desktop notification when the price passes your bid, plus an "ending soon" alert. |
 | **Quick filters** | Hide listings past your distance limit or marked pickup-only, right on the results page. |
 | **Private notes** | A note box on every listing; notes also show as badges on search results. |
@@ -53,6 +55,7 @@ Everything is changeable in **Dashboard → Settings**:
 | Vehicle MPG | 25 |
 | Gas both ways | on |
 | Notify about new lots | on |
+| Budget | 0 = no limit |
 
 Distances are estimated from ZIP codes (straight line × 1.2) using the free [Zippopotam.us](https://zippopotam.us) lookup, cached locally. Settings and data can be exported and imported as JSON.
 

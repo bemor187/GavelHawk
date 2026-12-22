@@ -348,6 +348,8 @@
           <button class="gh-watch">${rec?.watched ? "Watching ✓" : "Watch"}</button>
         </div>
         <div class="gh-atbid"></div>
+        <div class="gh-budget gh-warn" hidden></div>
+        <div class="gh-comps"></div>
         <textarea class="gh-note" placeholder="Private note, e.g. rust on frame, max $800">${(rec?.notes || "").replace(/</g, "&lt;")}</textarea>
       </div>`;
     document.body.appendChild(el);
@@ -359,15 +361,29 @@
       e.target.textContent = res.watching ? "Watching ✓" : "Watch";
     };
     // What your max bid really costs, as you type it.
-    const atBid = () => {
+    let budgetSeq = 0;
+    const atBid = async () => {
       const v = parseFloat(el.querySelector(".gh-mybid").value);
       el.querySelector(".gh-atbid").textContent = v > 0 ? GH.costLine(trueCost(v, sc, miles)) : "";
+      // Budget cap across all sites (M10.3).
+      const seq = ++budgetSeq, box = el.querySelector(".gh-budget");
+      const b = v > 0 ? await chrome.runtime.sendMessage({ type: "budget", url: d.url, amount: v }).catch(() => null) : null;
+      if (seq !== budgetSeq) return;
+      box.textContent = b?.warning || "";
+      box.hidden = !b?.warning;
     };
     el.querySelector(".gh-mybid").addEventListener("input", atBid);
     atBid();
     el.querySelector(".gh-mybid").onchange = async (e) => {
       await chrome.runtime.sendMessage({ type: "setMyBid", item: d, myBid: parseFloat(e.target.value) || null });
     };
+    // Similar past closes (M10.4).
+    chrome.runtime.sendMessage({ type: "comps", title: d.title, url: d.url, limit: 5 }).then((r) => {
+      const box = el.querySelector(".gh-comps");
+      if (!r || !r.n) { box.textContent = ""; return; }
+      box.innerHTML = `<details><summary>Past closes like this: median <b>${money(r.median)}</b> (${r.n})</summary><ul>${r.matches.map((m) =>
+        `<li>${money(m.price)} · ${String(m.title).replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c])).slice(0, 70)}</li>`).join("")}</ul></details>`;
+    }).catch(() => {});
     let t;
     el.querySelector(".gh-note").oninput = (e) => {
       clearTimeout(t);

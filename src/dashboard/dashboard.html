@@ -15,6 +15,7 @@
       <a href="#search">Search all sites</a>
       <a href="#searches">Saved searches <span id="newBadge" class="pill" hidden></span></a>
       <a href="#bids">Scheduled bids</a>
+      <a href="#comps">Past closes</a>
       <a href="#notes">Notes</a>
       <a href="#settings">Settings</a>
     </nav>
@@ -35,6 +36,7 @@
     <section id="auctions">
       <h2>Auctions</h2>
       <div id="stats" class="stats"></div>
+      <div id="budgetLine" class="budgetline"></div>
       <div id="views" class="views"></div>
       <div class="toolbar">
         <input id="q" type="search" placeholder="Search title, notes, tags, location…" autocomplete="off">
@@ -129,6 +131,21 @@
       <div id="lastBid" class="card"><p class="hint">Nothing yet.</p></div>
     </section>
 
+    <section id="comps">
+      <h2>Past closes</h2>
+      <p class="hint">What lots went for when they closed, so you know a fair max bid. GavelHawk saves a closing price when an auction it was following (watched or bid on) ends, or when you read a Won/Lost account page. It only knows lots it followed to the end, so the list grows as you use it. The listing panel shows the closest matches for each lot.</p>
+      <form id="compForm" class="inline">
+        <input id="compQ" type="search" placeholder="Words from a title, e.g. ford f-150 4x4" autocomplete="off">
+        <button>Find similar closes</button>
+      </form>
+      <div id="compResult"></div>
+      <h3>Every saved close <span id="compCount" class="hint"></span></h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Title</th><th>Site</th><th>Closed for</th><th>Closed</th><th></th></tr></thead>
+        <tbody id="compRows"></tbody>
+      </table></div>
+    </section>
+
     <section id="notes">
       <h2>Notes</h2>
       <p class="hint">Notes you type in the GavelHawk panel on a listing. They also show on search results.</p>
@@ -156,6 +173,7 @@
         <label class="check"><input name="notifyEnding" type="checkbox"> Notify when ending soon</label>
         <label class="check"><input name="notifyWon" type="checkbox"> Notify when won</label>
         <label class="check"><input name="notifyLost" type="checkbox"> Notify when lost</label>
+        <label>Budget: most I'll have on open bids, all sites ($, 0 = no limit) <input name="budgetCap" type="number" step="1" min="0"></label>
         <label class="check"><input name="notifyNewMatches" type="checkbox"> Notify about new lots in saved searches</label>
         <label>Gas price ($/gal, 0 = leave gas out) <input name="gasPrice" type="number" step="0.01" min="0"></label>
         <label>Your vehicle's MPG <input name="gasMpg" type="number" step="0.1" min="1"></label>

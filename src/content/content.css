@@ -20,3 +20,6 @@
 .gh-hidden { display: none !important; }
 #gh-panel .gh-atbid { color: #3a434c; font-size: 12px; }
 #gh-panel .gh-atbid:empty { display: none; }
+#gh-panel .gh-comps { font-size: 12px; color: #3a434c; }
+#gh-panel .gh-comps:empty { display: none; }
+#gh-panel .gh-comps ul { margin: 4px 0 0; padding-left: 16px; }

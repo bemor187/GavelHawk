@@ -126,6 +126,17 @@ $("stats").addEventListener("click", (e) => {
   syncControls(); userChanged();
 });
 
+// Budget cap (M10.3): what's riding on open bids, against your limit.
+async function renderBudget() {
+  const c = await send({ type: "budgetItems" }).catch(() => null);
+  if (!c || !settings) return;
+  const cap = +settings.budgetCap || 0;
+  const over = cap > 0 && c.total > cap;
+  $("budgetLine").innerHTML = !c.items.length && !cap ? "" :
+    `<span class="stat ${over ? "far" : ""}">On open bids <b>${money(c.total)}</b>${cap ? ` of your <b>${money(cap)}</b> budget${over ? ` · <b>${money(c.total - cap)} over</b>` : ` · ${money(cap - c.total)} left`}` : ` · <a href="#settings">set a budget</a>`}</span>` +
+    (c.items.length ? ` <span class="hint">${c.items.slice(0, 5).map((x) => `${esc(x.title || x.url).slice(0, 40)} ${money(x.amount)}`).join(" · ")}${c.items.length > 5 ? ` · +${c.items.length - 5} more` : ""}</span>` : "");
+}
+
 function rowHtml(it) {
   const s = settings;
   const cost = it.price != null ? trueCost(it.price, it.premiumPct != null ? { ...s, buyerPremiumPct: it.premiumPct } : s, it.miles ?? null).total : null;
@@ -429,7 +440,10 @@ $("bidForm").onsubmit = async (e) => {
   if (bidConfirm !== sig) {
     bidConfirm = sig;
     const where = GHSites.forUrl(url).name;
-    $("bGo").textContent = dryRun ? "Confirm practice run" : how === "now" ? `Confirm ${money(amount)} bid on ${where} now` : `Confirm ${money(amount)} bid`;
+    const b = dryRun ? null : await send({ type: "budget", url, amount }).catch(() => null);
+    $("bGo").textContent = (dryRun ? "Confirm practice run" : how === "now" ? `Confirm ${money(amount)} bid on ${where} now` : `Confirm ${money(amount)} bid`) +
+      (b?.over ? " (over budget)" : "");
+    if (b?.over) { $("bCost").textContent = b.warning; toast(b.warning, true); }
     return;
   }
   resetBidBtn();
@@ -773,15 +787,37 @@ async function renderWelcome() {
 $("welcomeClose").onclick = () => chrome.storage.local.set({ tipsDismissed: true });
 $("showTips").onclick = async () => { await chrome.storage.local.remove("tipsDismissed"); location.hash = "#auctions"; scrollTo(0, 0); };
 
+// ---------- past closes (M10.4) ----------
+const compLine = (r) => r.n ? `Similar past closes: median <b>${money(r.median)}</b> from ${r.n} lot${r.n === 1 ? "" : "s"} (${money(r.low)} to ${money(r.high)})` : "No similar closes saved yet.";
+async function renderComps() {
+  const all = (await send({ type: "compsAll" }).catch(() => null)) || [];
+  $("compCount").textContent = all.length ? `(${all.length})` : "";
+  $("compRows").innerHTML = all.length ? all.slice(0, 300).map((c) => `<tr data-id="${esc(c.id)}">
+    <td class="title"><a href="${/^https?:\/\//i.test(c.url || "") ? esc(c.url) : "#"}" target="_blank" rel="noopener">${esc(c.title)}</a></td>
+    <td>${esc(siteName(c.site))}</td><td class="num">${money(c.price)}</td>
+    <td class="num">${c.endedAt ? esc(new Date(c.endedAt).toLocaleDateString()) : "—"}</td>
+    <td><button class="danger small rmComp">Remove</button></td></tr>`).join("")
+    : `<tr><td colspan="5" class="empty">None yet. Watch lots you're curious about; when they close, their prices land here.</td></tr>`;
+}
+$("compForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await send({ type: "comps", title: $("compQ").value, limit: 12 });
+  $("compResult").innerHTML = `<p>${compLine(r)}</p>` + (r.n ? `<ul>${r.matches.map((m) => `<li><a href="${/^https?:\/\//i.test(m.url || "") ? esc(m.url) : "#"}" target="_blank" rel="noopener">${esc(m.title)}</a> · ${money(m.price)}${m.endedAt ? " · " + esc(new Date(m.endedAt).toLocaleDateString()) : ""}</li>`).join("")}</ul>` : "");
+};
+$("compRows").addEventListener("click", (e) => {
+  if (e.target.classList.contains("rmComp")) send({ type: "removeComp", id: e.target.closest("tr").dataset.id });
+});
+
 // ---------- live updates ----------
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area === "session") { if (ch.xsearch) { xState = ch.xsearch.newValue || null; renderX(); } return; }
   if (ch.settings) { getSettings().then((v) => { settings = v; }); renderSiteList(); renderBidSiteList(); renderXSites(); }
   if (ch.tipsDismissed) renderWelcome();
   if (ch.searchHidden) { xHidden = ch.searchHidden.newValue || {}; renderX(); }
-  if (ch.storeRev || ch.settings) reload();
+  if (ch.storeRev || ch.settings) { reload(); renderBudget(); }
   if (ch.searches) renderSearches();
-  if (ch.bids) renderBids();
+  if (ch.bids) { renderBids(); renderBudget(); }
+  if (ch.comps) renderComps();
   if (ch.lastBidResult) renderLastBid();
   if (ch.views) { customViews = ch.views.newValue || {}; renderViews(); }
 });
@@ -790,6 +826,7 @@ setInterval(render, 60000); // keep "time left" current
   customViews = (await chrome.storage.local.get("views")).views || {};
   renderViews();
   showTab(); loadSettings(); renderSearches(); renderBids(); renderLastBid(); renderSiteList(); renderBidSiteList();
-  initX(); renderWelcome();
+  initX(); renderWelcome(); renderComps();
   await loadAuctions();
+  renderBudget();
 })();

@@ -13,6 +13,9 @@ docs/bidding-terms.md. 73 unit tests (3 new). Still nothing run signed in, no bi
 Owner said "take care of all of this" for five feature ideas and a uShip button. No sign-ins, no bids, no store publishing.
 - **PR A `feat/alerts-true-cost`:** M10.1 new-match lists + per-search mute (`src/core/alerts.js`, `searches[id].newItems`,
   `alert`), M10.2 opt-in pickup gas (`gasPrice` 0 = off, `gasMpg` 25, `gasRoundTrip`), `GH.costLine`, `costAt` message.
+- **PR B `feat/budget-comps` (on PR A):** M10.3 `src/core/budget.js` + `budget`/`budgetItems` messages, `budgetCap`
+  setting; M10.4 `src/core/comps.js`, `comps` in storage.local (backfilled once from closed records, `compsBackfilled`),
+  Past closes tab, panel line. `GHLifecycle.needsRefresh` now gives watched lots one look after close.
 - Not verified: the extension loaded in Chrome with these changes; `tests/load.py` (Playwright not installed).
 
 ## Bidding on more sites 2026-12-21 (Claude, branch `feat/more-bidding`, stacked on `feat/cross-site-search` / PR #2, PR open, not merged)

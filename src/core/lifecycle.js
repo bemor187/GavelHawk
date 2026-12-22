@@ -50,8 +50,9 @@
     if (FINAL.has(r.status) || r.status === "ended") return false;
     if (r.endsAt == null) return r.watched;
     if (r.endsAt > now) return r.watched || hasBid(r);
-    // Closed but not settled: one look after the close, for up to a day.
-    return hasBid(r) && now - r.endsAt < 86400000 && !(r.lastChecked && r.lastChecked >= r.endsAt);
+    // Closed but not settled: one look after the close, for up to a day. Watched
+    // lots get it too, so their closing price can feed past closes (M10.4).
+    return (hasBid(r) || r.watched) && now - r.endsAt < 86400000 && !(r.lastChecked && r.lastChecked >= r.endsAt);
   }
 
   globalThis.GHLifecycle = { deriveStatus, settle, needsRefresh, hasBid, FINAL };
