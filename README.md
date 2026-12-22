@@ -37,7 +37,7 @@ A Chrome extension that cuts the time you spend on online auctions: [GovDeals](h
 
 ## Affiliate disclosure
 
-If a uShip tracking link is set in Settings, the "Get a shipping quote (uShip)" button is an affiliate link: the GavelHawk developer may earn a commission when you book a shipment through it. It opens only when you click it, is marked "Affiliate link", can be hidden in Settings, and never shows on Municibid or LiveAuctioneers listings.
+If a uShip tracking link is set in Settings, the "Get a shipping quote (uShip)" button on listings and pickups, and the "Sponsored" uShip line at the top of the dashboard and in the popup, are affiliate links: the GavelHawk developer may earn a commission when you book a shipment through it. Each opens only when you click it, is marked as an affiliate link, can be hidden in Settings, and never shows on Municibid or LiveAuctioneers listings.
 
 ## Install (developer mode)
 

@@ -235,7 +235,9 @@ eBay, LiveAuctioneers and Municibid terms bar automated access, so they stay ope
   event on each deadline with a reminder the day before.
 - [x] **M10.6 uShip shipping-quote button** (PR C): Settings > your uShip tracking link (empty by default = no button;
   https on uship.com only) and a Show switch. Button on the listing panel and each pickup, opens only on click, labelled
-  "Affiliate link", `rel="sponsored"`. Never on Municibid or LiveAuctioneers listings (terms). **Owner:** apply to uShip's
+  "Affiliate link", `rel="sponsored"`. Never on Municibid or LiveAuctioneers listings (terms). Owner (Dec 22, via the
+  coordinator): "ad space on all pages for uship": a "Sponsored" uShip line (`src/shared/sponsor.js`, static text, no ad
+  scripts) at the top of the dashboard (every tab) and in the popup, same link and Show switch. **Owner:** apply to uShip's
   affiliate program; before any Web Store listing, disclose the affiliate link there (store rule). To ship the button to
   every user, the link would go in `DEFAULT_SETTINGS.ushipLink`.
 - [ ] **M10.7** Owner: load the three PRs in Chrome and try each tool once (see HANDOFF).

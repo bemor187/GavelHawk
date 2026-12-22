@@ -80,4 +80,31 @@ module.exports = ({ test, assert, loadScripts, loadPage }) => {
     for (const bad of ["http://www.uship.com/x", "https://uship.com.evil.example/x", "javascript:alert(1)", "https://user:pw@uship.com/", "https://evil.example/?u=uship.com"])
       assert.equal(GH.cleanSettings({ ushipLink: bad }).ushipLink, "", bad);
   });
+
+  test("sponsor slot: hidden until a link is set, then shown with the disclosure", async () => {
+    const mk = (settings) => {
+      const page = loadPage("govdeals/listing.html", "chrome-extension://test/src/dashboard/dashboard.html", ["src/shared/cost.js"]);
+      const el = page.document.createElement("aside");
+      el.setAttribute("id", "gh-sponsor"); el.setAttribute("hidden", "");
+      page.document.body.appendChild(el);
+      page.chrome.storage.local.set({ settings });
+      return { page, el };
+    };
+    const run = async (settings) => {
+      const { page, el } = mk(settings);
+      const vm = require("vm"), fs = require("fs"), path = require("path");
+      vm.runInContext(fs.readFileSync(path.join(__dirname, "../../src/shared/sponsor.js"), "utf8"), page);
+      await page.GHSponsor.render();
+      return el;
+    };
+    const off = await run({});
+    assert.equal(off.hidden, true, "off: " + off.innerHTML);
+    const on = await run({ ushipLink: "https://www.uship.com/?ref=abc" });
+    assert.equal(on.hidden, false);
+    assert.match(on.innerHTML, /Sponsored/);
+    assert.match(on.innerHTML, /Affiliate link/);
+    assert.match(on.innerHTML, /rel="noopener sponsored"/);
+    const muted = await run({ ushipLink: "https://www.uship.com/?ref=abc", showShipQuote: false });
+    assert.equal(muted.hidden, true, "muted: " + muted.innerHTML);
+  });
 };
