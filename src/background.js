@@ -10,7 +10,8 @@ import "./core/xsearch.js";
 import "./core/alerts.js";
 import "./core/budget.js";
 import "./core/comps.js";
-const { GHStore, GHMigrate, GHSites, GHLifecycle, GHXSearch, GHAlerts, GHBudget, GHComps } = globalThis;
+import "./core/pickup.js";
+const { GHStore, GHMigrate, GHSites, GHLifecycle, GHXSearch, GHAlerts, GHBudget, GHComps, GHPickup } = globalThis;
 const { getSettings, cleanSettings, listingKey, milesBetween, money, siteEnabled } = globalThis.GH;
 
 const local = chrome.storage.local, session = chrome.storage.session;
@@ -130,6 +131,8 @@ async function refreshWatchlist(onlyId) {
         ...r, title: d.title || r.title, price: d.price ?? r.price, endsAt: d.endsAt ?? r.endsAt,
         location: d.location || r.location, zip: d.zip || r.zip, highBidder: d.highBidder,
         pickupOnly: d.pickupOnly, premiumPct: d.premiumPct ?? r.premiumPct, miles, lastChecked: Date.now(),
+        // A deadline you typed wins over the page's.
+        ...(d.pickupBy != null && r.pickupBySource !== "you" ? { pickupBy: d.pickupBy, pickupBySource: "page" } : {}),
         alerts: { ...r.alerts }
       };
       const outbid = next.myMaxBid && next.price > next.myMaxBid && !next.highBidder;
@@ -253,6 +256,7 @@ async function toggleWatch(item) {
     return { ...base, url: item.url, title: item.title, price: item.price, endsAt: item.endsAt,
       location: item.location, zip: item.zip, premiumPct: item.premiumPct, miles: item.miles,
       highBidder: item.highBidder, pickupOnly: item.pickupOnly, currency: item.currency || base.currency,
+      ...(item.pickupBy != null && base.pickupBySource !== "you" ? { pickupBy: item.pickupBy, pickupBySource: "page" } : {}),
       myMaxBid: item.myBid ?? base.myMaxBid ?? null, watched: true, lastChecked: Date.now() };
   });
   return { watching };
@@ -771,6 +775,32 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         const { comps = [] } = await local.get("comps");
         await local.set({ comps: comps.filter((c) => c.id !== msg.id) });
         return true;
+      }
+      case "pickupPlan": {
+        // Wins to collect, grouped into trips by distance (M10.5).
+        await ready();
+        const s = await getSettings();
+        const wins = (await GHStore.all()).filter(GHPickup.isWin);
+        const items = [];
+        for (const r of wins) items.push({ ...r, ll: await GH.placeLatLon(r.zip || r.location).catch(() => null) });
+        const home = await GH.placeLatLon(s.homeZip).catch(() => null);
+        return GHPickup.plan(items, { groupMiles: +s.pickupGroupMiles || 25, home })
+          .map((t) => ({ ...t, items: t.items.map(({ ll, history, keywords, ...rest }) => rest) }));
+      }
+      case "setPickup": {
+        // Your own deadline (or none), or mark a win picked up / not yet.
+        await ready();
+        return !!(await GHStore.update(msg.id, (r) => {
+          if (!r) return undefined;
+          const next = { ...r };
+          if ("pickupBy" in msg) { next.pickupBy = msg.pickupBy ?? null; next.pickupBySource = msg.pickupBy == null ? null : "you"; }
+          if ("pickedUp" in msg) next.pickedUp = msg.pickedUp ? Date.now() : null;
+          return next;
+        }));
+      }
+      case "pickupIcs": {
+        await ready();
+        return GHPickup.ics((await GHStore.all()).filter(GHPickup.isWin));
       }
       case "setSearchAlert": {
         const { searches = {} } = await local.get("searches");

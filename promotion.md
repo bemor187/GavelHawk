@@ -24,6 +24,11 @@ Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not 
 
 ## Build log (newest first)
 
+## 2026-12-22 — Pickup planner and shipping quotes
+**What's new:** A Pickups tab lists everything you won that still needs collecting, soonest deadline first, groups pickups near each other into one trip, and exports the deadlines to your calendar. An optional "Get a shipping quote" button sends you to uShip when you'd rather ship than drive.
+**How we got here:** Winning is half the job on surplus sites; missing a removal deadline can cost you the item.
+**Honest limits:** Pickup deadlines are read from listing labels where pages show them, which hasn't been checked on live pages yet; you can type your own. The uShip button is an affiliate link, off until the owner joins uShip's program; any store listing must disclose it. Never claim the planner books pickups or that shipping is cheaper. Unit tests only.
+
 ## 2026-12-22 — A budget across sites, and what similar lots went for
 **What's new:** Set one budget for all your open bids, on every site. GavelHawk adds up your max bids and scheduled bids, shows how much is left, and asks for a second press before a bid takes you over. The listing panel now shows what similar lots closed for (median and range), from lots GavelHawk followed to the end.
 **How we got here:** Bidding on several sites at once makes it easy to lose track of the total, and a fair max bid is easier with past prices in front of you.

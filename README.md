@@ -28,10 +28,16 @@ A Chrome extension that cuts the time you spend on online auctions: [GovDeals](h
 | **True cost** | Bid + buyer's premium + sales tax, plus pickup gas once you set a gas price. Shown on listings, results, the dashboard, and under every bid box for the amount you type. |
 | **Budget cap** | Set the most you want riding on open bids across every site; GavelHawk shows the running total and warns before a bid takes you over. |
 | **Past closes** | Saves what lots went for when they closed and shows similar past closes on each listing, so you know a fair max bid. |
+| **Pickup planner** | Lists the auctions you won that still need collecting, by pickup deadline, groups nearby pickups into one trip, and exports the deadlines as a calendar file (.ics). |
+| **Shipping quotes** | Optional "Get a shipping quote (uShip)" button on listings and pickups, shown only once a uShip link is set. It's an affiliate link and says so. |
 | **Outbid alerts** | Desktop notification when the price passes your bid, plus an "ending soon" alert. |
 | **Quick filters** | Hide listings past your distance limit or marked pickup-only, right on the results page. |
 | **Private notes** | A note box on every listing; notes also show as badges on search results. |
 | **Timed bids** | Pick 10 to 2 seconds before close (or a set time); GavelHawk reads the exact closing time, opens the listing and places the bid, following any auto-extension. |
+
+## Affiliate disclosure
+
+If a uShip tracking link is set in Settings, the "Get a shipping quote (uShip)" button on listings and pickups, and the "Sponsored" uShip line at the top of the dashboard and in the popup, are affiliate links: the GavelHawk developer may earn a commission when you book a shipment through it. Each opens only when you click it, is marked as an affiliate link, can be hidden in Settings, and never shows on Municibid or LiveAuctioneers listings.
 
 ## Install (developer mode)
 
@@ -56,6 +62,8 @@ Everything is changeable in **Dashboard → Settings**:
 | Gas both ways | on |
 | Notify about new lots | on |
 | Budget | 0 = no limit |
+| Group pickups within | 25 miles |
+| uShip tracking link | empty (no shipping-quote button) |
 
 Distances are estimated from ZIP codes (straight line × 1.2) using the free [Zippopotam.us](https://zippopotam.us) lookup, cached locally. Settings and data can be exported and imported as JSON.
 

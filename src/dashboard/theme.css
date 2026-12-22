@@ -14,3 +14,8 @@ button.small { padding: 3px 8px; font-size: 12px; }
 button.danger { background: transparent; color: var(--red); border: 1px solid var(--line); }
 a { color: var(--navy); }
 hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+.gh-sponsor { margin: 8px 16px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 8px; background: var(--card); font-size: 13px; color: var(--ink); }
+.gh-sponsor[hidden] { display: none; }
+.gh-sponsor .gh-sp-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-right: 4px; }
+.gh-sponsor a { font-weight: 600; }
+.gh-sponsor .gh-sp-note { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }

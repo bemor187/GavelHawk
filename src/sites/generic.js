@@ -129,8 +129,40 @@
     location: [/(item|pickup|property|lot|asset)\s*location/i, /located\s*in/i, /\blocation\b/i],
     premium: [/buyer('|’)?s?\s*(premium|fee)/i],
     highBidder: [/you\s*are\s*(the\s*)?(current\s*)?high(est)?\s*bidder/i, /you('|’)re\s*(the\s*)?(high(est)?\s*bidder|winning)/i],
-    pickupOnly: [/pick\s*-?\s*up\s*only/i, /no\s*shipping/i, /shipping\s+is\s+not\s+available/i, /local\s*pick\s*-?\s*up\s*only/i]
+    pickupOnly: [/pick\s*-?\s*up\s*only/i, /no\s*shipping/i, /shipping\s+is\s+not\s+available/i, /local\s*pick\s*-?\s*up\s*only/i],
+    pickupBy: [/(removal|pick\s*-?\s*up)\s*(deadline|by|date|dates|period|window)/i, /must\s*be\s*(removed|picked\s*up)\s*(by|within)?/i,
+      /\bremoval\b/i]
   };
+  // Last day to pick up (M10.5), from label text such as "Dec 28, 2026 - Dec 30,
+  // 2026 9 AM - 3 PM", "by January 5, 2027" or "within 5 business days" (counted
+  // from the close). Returns ms, or null when nothing reads as a date. A date
+  // before the close is no deadline.
+  function pickupDeadline(v, endsAt, now = Date.now()) {
+    const t = String(v || "").replace(/\s+/g, " ").trim();
+    if (!t) return null;
+    const within = t.match(/(\d{1,2})\s*(business|working)?\s*days?/i);
+    if (within && endsAt && !MONTH.test(t)) {
+      let n = +within[1], d = new Date(endsAt);
+      if (within[2]) { while (n > 0) { d = new Date(d.getTime() + 864e5); if (d.getDay() % 6) n--; } }
+      else d = new Date(d.getTime() + n * 864e5);
+      return d.getTime();
+    }
+    if (!MONTH.test(t) && !/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(t)) return null;
+    const parts = t.split(/\s+(?:-|–|—|to|through|thru|until)\s+/i);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      let ms = /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(p) && !MONTH.test(p) ? Date.parse(p.match(/\d{1,2}\/\d{1,2}\/\d{2,4}/)[0]) : parseWhen(p, now);
+      // "Dec 30, 2026 9 AM" may not parse whole: the date alone is enough.
+      if ((ms == null || isNaN(ms)) && MONTH.test(p)) {
+        const dm = p.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(st|nd|rd|th)?(,?\s+\d{4})?/i);
+        if (dm) ms = parseWhen(dm[0], now);
+      }
+      if (ms != null && !isNaN(ms) && (!endsAt || ms >= endsAt - 864e5)) return ms;
+    }
+    return null;
+  }
+  // The page's pickup deadline, by its labels (any site's page).
+  const pickupByOnPage = (endsAt, root = document) => label(LABELS.pickupBy, root, (v) => pickupDeadline(v, endsAt));
   // "$40", "USD 40.00", "CA $40" and "310 USD" (BidSpotter puts the code after).
   const MONEY = /(US\s?\$|CA\s?\$|C\$|A\$|\$|USD|CAD|£|€)\s*[\d,]+(\.\d+)?|[\d,]+(\.\d+)?\s*(USD|CAD|GBP|EUR|AUD)\b/;
   const currencyOf = (s) => /CAD|CA\s?\$|C\$/.test(s) ? "CAD" : /£|GBP/.test(s) ? "GBP" : /€|EUR/.test(s) ? "EUR" :
@@ -254,20 +286,23 @@
       let price = priceEl ? priceOf(priceEl.getAttribute("title") || text(priceEl)) : null;
       if (price == null) price = ld.price ?? label(L.price, document, moneyIn) ?? priceOf(meta("product:price:amount"));
       const title = text(q(sel.title)) || ld.title || stripSite(meta("og:title")) || text(document.querySelector("h1")) || stripSite(document.title);
+      const endsAt = parseWhen(timeOf(endsEl)) ?? ld.endsAt ?? label(L.endsAt, document, (v) => parseWhen(v));
       return {
         url: location.href.split("#")[0],
         title: String(title).trim().slice(0, 140),
         price,
         currency: ld.currency || currencyOf(priceText || "") || meta("product:price:currency") || "USD",
-        endsAt: parseWhen(timeOf(endsEl)) ?? ld.endsAt ?? label(L.endsAt, document, (v) => parseWhen(v)),
+        endsAt,
         location: locText ? String(locText).split("\n")[0].trim().slice(0, 80) : null,
         // ZIPs only from address/location lines: lot numbers look like ZIPs.
         zip: zipIn(addrText) || ld.zip || zipIn(locText || ""),
         premiumPct: premium ?? null,
         highBidder: pageHas(L.highBidder),
-        pickupOnly: pageHas(L.pickupOnly)
+        pickupOnly: pageHas(L.pickupOnly),
+        pickupBy: label(L.pickupBy, document, (v) => pickupDeadline(v, endsAt))
       };
     }
+
 
     // Walk up from a listing link until the next level would hold another
     // listing; that last single-listing box is the card.
@@ -415,5 +450,5 @@
       isVerifyPage, amountsShown, findVerifyConfirm, bidSel: b };
   }
 
-  globalThis.GHGeneric = { site, bidKit, parseWhen, fromLd, ldNodes, meta, priceOf, pctOf, moneyIn, LABELS };
+  globalThis.GHGeneric = { site, bidKit, parseWhen, pickupDeadline, pickupByOnPage, fromLd, ldNodes, meta, priceOf, pctOf, moneyIn, LABELS };
 })();

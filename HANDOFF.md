@@ -16,6 +16,13 @@ Owner said "take care of all of this" for five feature ideas and a uShip button.
 - **PR B `feat/budget-comps` (on PR A):** M10.3 `src/core/budget.js` + `budget`/`budgetItems` messages, `budgetCap`
   setting; M10.4 `src/core/comps.js`, `comps` in storage.local (backfilled once from closed records, `compsBackfilled`),
   Past closes tab, panel line. `GHLifecycle.needsRefresh` now gives watched lots one look after close.
+- **PR C `feat/pickup-uship` (on PR B):** M10.5 `src/core/pickup.js` (trips + .ics), record fields `pickupBy`,
+  `pickupBySource`, `pickedUp`, `GHGeneric.pickupDeadline`/`pickupByOnPage` (GovDeals adapter uses it too), Pickups tab;
+  M10.6 `ushipLink` + `showShipQuote`, `GH.shipQuoteLink` (none on Municibid/LiveAuctioneers), sponsor line on the
+  dashboard and popup (`src/shared/sponsor.js`).
+- Owner checks: set a gas price and type a bid in the popup; set a budget and schedule a practice run over it; watch a
+  cheap lot to its close and look for it under Past closes; on a won lot, set a pickup date and export the calendar;
+  after joining uShip, paste the link and check the button on a GovDeals listing.
 - Not verified: the extension loaded in Chrome with these changes; `tests/load.py` (Playwright not installed).
 
 ## Bidding on more sites 2026-12-21 (Claude, branch `feat/more-bidding`, stacked on `feat/cross-site-search` / PR #2, PR open, not merged)

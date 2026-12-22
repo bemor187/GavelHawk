@@ -100,3 +100,7 @@ tr.is-hidden { opacity: .55; }
 label.check.small { font-size: 12px; }
 .budgetline { margin: 4px 0 8px; }
 #compResult ul { padding-left: 18px; }
+.trip ul.pickups { list-style: none; padding: 0; margin: 6px 0 0; }
+.trip ul.pickups li { padding: 6px 0; border-top: 1px solid var(--line, #e3e7eb); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+a.shipq { font-weight: 600; }
+label.wide { grid-column: 1 / -1; }

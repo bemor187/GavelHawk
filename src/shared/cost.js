@@ -20,6 +20,11 @@
     gasMpg: 25,              // your vehicle's miles per gallon (with the trailer, if you tow)
     gasRoundTrip: true,      // count the drive home too
     budgetCap: 0,            // $ limit on all open bids across sites (0 = no limit)
+    pickupGroupMiles: 25,    // pickup planner: wins this close together make one trip
+    // uShip shipping quotes (M10.6): your uShip tracking link from its affiliate
+    // program. Empty = no button. Must be an https link on uship.com.
+    ushipLink: "",
+    showShipQuote: true,     // show the "Get a shipping quote" button when a link is set
     // Auction sites you use (Dashboard -> Settings). Only these get the panel,
     // background checks and cross-site search. New installs start with GovDeals;
     // an update also turns on every site you already have auctions from.
@@ -38,7 +43,25 @@
     for (const k of Object.keys(DEFAULT_SETTINGS)) if (saved && saved[k] !== undefined) s[k] = saved[k];
     s.enabledSites = Array.isArray(s.enabledSites) ? [...new Set(s.enabledSites.map(String))] : [...DEFAULT_SETTINGS.enabledSites];
     s.bidSites = Array.isArray(s.bidSites) ? [...new Set(s.bidSites.map(String))] : [];
+    s.ushipLink = ushipOk(s.ushipLink) ? String(s.ushipLink).trim() : "";
     return s;
+  }
+
+  // Only an https link on uship.com (or a subdomain), with nothing odd in it.
+  function ushipOk(link) {
+    try {
+      const u = new URL(String(link || "").trim());
+      return u.protocol === "https:" && /(^|\.)uship\.com$/i.test(u.hostname) && !u.username && !u.password && !u.port;
+    } catch { return false; }
+  }
+  // Sites whose terms bar sending their users elsewhere or commercial reuse of
+  // their pages: no shipping-quote button on their listings (see the ads doc).
+  const NO_AFFILIATE = new Set(["municibid", "liveauctioneers"]);
+  // The shipping-quote link to show, or null. siteId: the page's site, if any.
+  function shipQuoteLink(s, siteId) {
+    if (!s || s.showShipQuote === false || !ushipOk(s.ushipLink)) return null;
+    if (siteId && NO_AFFILIATE.has(siteId)) return null;
+    return String(s.ushipLink).trim();
   }
 
   async function getSettings() {
@@ -180,5 +203,5 @@
   // Is this site turned on in Settings? (site id, settings from getSettings)
   const siteEnabled = (id, s) => !!id && (s?.enabledSites || DEFAULT_SETTINGS.enabledSites).includes(id);
 
-  globalThis.GH = { placePath, gasCost, placeLatLon, siteEnabled, DEFAULT_SETTINGS, cleanSettings, getSettings, trueCost, costLine, money, timeLeft, listingKey, milesBetween };
+  globalThis.GH = { placePath, gasCost, placeLatLon, ushipOk, shipQuoteLink, NO_AFFILIATE, siteEnabled, DEFAULT_SETTINGS, cleanSettings, getSettings, trueCost, costLine, money, timeLeft, listingKey, milesBetween };
 })();
