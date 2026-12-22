@@ -5,6 +5,7 @@
 // falls back to JSON-LD and label text.
 GHGeneric.site({
   id: "allsurplus", name: "AllSurplus",
+  bidTerms: "Track only. The Liquidity Services User Agreement (effective April 1, 2021), which covers AllSurplus and GovDeals, says no user may use spiders, crawlers, robots or any other similar means to access the site.",
   host: /(^|\.)allsurplus\.com$/i,
   listing: /\/asset\/(\d+)\/(\d+)/i,
   // Search: JavaScript app (no results in the page HTML, checked 2026-12-16): hidden tab.

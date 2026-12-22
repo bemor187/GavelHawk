@@ -72,6 +72,8 @@ field is `null`, and the core copes.
 3. Parse defensively: prefer exact selectors, fall back to label text, return null rather than a wrong value.
 4. A site ships "track only" (`bid: false, snipe: false`) until its bid flow
    passes a dry run and an owner-approved live bid (ROADMAP site adapter loop).
+   A flow built without a signed-in check ships as `bid: "unverified"`: off
+   until the owner turns it on (M9). A site whose terms ban bots stays track only.
 5. Record ids are `<id>:<listingKey>`. Changing `listingKey` for an existing
    site needs a migration.
 
@@ -104,6 +106,33 @@ Kit adapters are track only (`bid: false, snipe: false`) and their
 `findBidControls`/`findConfirm` return nothing. The core checks
 `GHSites.can(url, "bid")` before scheduling or clicking anything, and
 `GHSites.can(url, "alerts")` before opening a page in the background.
+
+### Bid flows in kit adapters (M9)
+
+A kit adapter can carry a bid flow (`bid:` in its config). It then registers as
+`capabilities.bid: "unverified"`: the core bids there only when the owner has
+ticked the site in Settings > Bidding (`settings.bidSites`). Which kinds of bid
+a site gets come from its terms: `capabilities.at` (set time) and
+`capabilities.snipe` (seconds before close); "Bid now" comes with any bid flow.
+Write what the terms say in `bidTerms` (shown in Settings).
+
+```js
+bid: {
+  input: "#amount", button: "#placeBid",       // exact selectors
+  opener: "button.x", openerText: /^place bid$/i, // optional: reveals the box
+  confirm: "#confirmBid", confirmRequired: true,  // site always confirms in a modal
+  flow: "page" | "nextpage",                      // nextpage: button loads a review page
+  verifyPage: /\/bid\/verify/, verifyConfirm: "#go", // nextpage only
+  placed: [/.../], failed: [/.../]                // extra result words
+}
+```
+
+The core asks `GHSites.canBid(site, kind, settings)` before any bid click.
+Snipe staging presses the bid button early only when `confirmRequired` is
+true; otherwise it only types the amount. The confirm finder never returns
+buy-now, purchase, cancel or close buttons, or the bid button itself. A
+review-page confirm is pressed only for a bid GavelHawk handed over in the
+last 90 seconds and only when the page shows that amount.
 
 `node tools/gen-manifest.js` also writes the adapter script tags in the popup
 and dashboard (between `<!-- gh:sites -->` markers).

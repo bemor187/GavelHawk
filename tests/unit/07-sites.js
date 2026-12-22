@@ -63,16 +63,19 @@ module.exports = ({ test, assert, loadPage, loadScripts }) => {
       "https://evilhibid.com/lot/1", "https://hibid.com.evil.net/lot/1"]) assert.equal(GHSites.forUrl(url), null, url);
   });
 
-  test("kit sites are track only; GovDeals keeps bidding; eBay gets no background checks", () => {
+  test("kit sites are track only (bid flows: see 09-bidding); GovDeals keeps bidding; eBay gets no background checks", () => {
     const { GHSites } = loadScripts(ALL);
+    // M9: these three have bid flows, off until the owner turns them on.
+    const BID_FLOW = ["gsaauctions", "bidspotter", "publicsurplus"];
     for (const s of GHSites.all()) {
-      if (s.id === "govdeals") continue;
+      if (s.id === "govdeals" || BID_FLOW.includes(s.id)) continue;
       assert.equal(s.capabilities.bid, false, s.id);
       assert.equal(s.capabilities.snipe, false, s.id);
       assert.equal(s.findBidControls().input, null, s.id);
       assert.equal(s.findConfirm(), null, s.id);
     }
     assert.equal(GHSites.can("https://www.govdeals.com/en/asset/4321/1001", "bid"), true);
+    for (const id of BID_FLOW) assert.equal(GHSites.byId(id).capabilities.bid, "unverified", id);
     assert.equal(GHSites.can("https://hibid.com/lot/288264275/x", "bid"), false);
     assert.equal(GHSites.can("https://www.ebay.com/itm/310184281654", "alerts"), false);
     assert.equal(GHSites.can("https://hibid.com/lot/288264275/x", "alerts"), true);

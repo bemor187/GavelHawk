@@ -6,6 +6,7 @@
 // "Buyer's Fee" -> "9%". Location shows city/state only ("Drexel Hill, PA US").
 GHGeneric.site({
   id: "municibid", name: "Municibid",
+  bidTerms: "Track only. Municibid's Terms of Use ban automated access.",
   host: /(^|\.)municibid\.com$/i,
   listing: /\/listing\/(?:details\/)?(\d+)/i,
   // Search: its Terms of Use bar automated access and access other than a standard browser,

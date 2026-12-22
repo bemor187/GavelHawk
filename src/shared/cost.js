@@ -17,7 +17,11 @@
     // Auction sites you use (Dashboard -> Settings). Only these get the panel,
     // background checks and cross-site search. New installs start with GovDeals;
     // an update also turns on every site you already have auctions from.
-    enabledSites: ["govdeals"]
+    enabledSites: ["govdeals"],
+    // Sites whose bid flow hasn't been checked on a live signed-in page yet
+    // (GSA Auctions, BidSpotter, Public Surplus). GavelHawk only bids there
+    // once you tick the site under Dashboard -> Settings -> Bidding (M9).
+    bidSites: []
   };
 
   // Defaults filled in, and only known keys kept: settings saved by an older
@@ -27,6 +31,7 @@
     const s = { ...DEFAULT_SETTINGS };
     for (const k of Object.keys(DEFAULT_SETTINGS)) if (saved && saved[k] !== undefined) s[k] = saved[k];
     s.enabledSites = Array.isArray(s.enabledSites) ? [...new Set(s.enabledSites.map(String))] : [...DEFAULT_SETTINGS.enabledSites];
+    s.bidSites = Array.isArray(s.bidSites) ? [...new Set(s.bidSites.map(String))] : [];
     return s;
   }
 

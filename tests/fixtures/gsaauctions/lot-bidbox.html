@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- FAKE page for unit tests. The "Place Bid" button (usa-button) matches a live
+     GSA Auctions lot read 2026-12-21 (logged out). The bid dialog is a GUESS:
+     it was not seen signed in. -->
+<html><head><title>GSAAuctions - BREATHALYZERS</title></head><body>
+<main>
+  <h1>BREATHALYZERS</h1>
+  <div>Current Bid <b>$25.00</b></div>
+  <div>Closing Time <span>Dec 21 12:00 PM CT</span></div>
+  <button class="usa-button usa-button--outline">View Similar Auctions</button>
+  <button class="width-full usa-button pad">Place Bid</button>
+  <div role="dialog" id="bidDialog" hidden>
+    <label for="amt">Bid Amount</label>
+    <input id="amt" type="number">
+    <button type="button" class="usa-button usa-button--outline">Cancel</button>
+    <button type="submit" class="usa-button">Submit Bid</button>
+  </div>
+  <div id="status"></div>
+</main>
+</body></html>

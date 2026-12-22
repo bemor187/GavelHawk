@@ -19,13 +19,29 @@
     return fn();
   }
 
-  // Track-only sites (no tested bid flow yet) never get a bid click.
-  const canBid = !!site.capabilities?.bid;
-  const trackOnly = { ok: false, error: `GavelHawk tracks ${site.name} but doesn't bid there yet.` };
+  // Track-only sites never get a bid click. A site whose bid flow is
+  // "unverified" bids only once the owner has turned it on (Settings >
+  // Bidding), and each site only gets the kinds of bid its terms allow (M9).
+  const BID_MSGS = { placeBid: (m) => m.kind || "at", checkBid: () => "now", armSnipe: () => "snipe" };
+  const notAllowed = (kind) => ({ ok: false, error: !site.capabilities?.bid
+    ? `GavelHawk tracks ${site.name} but doesn't bid there.`
+    : `GavelHawk can't place a ${kind === "snipe" ? "seconds-before-close" : kind === "at" ? "set-time" : ""} bid on ${site.name}` +
+      (GHSites.bidKinds(site).length ? " (turned off in Settings, or not allowed by the site's terms)." : ".") });
 
   // ---------- requests from the background worker ----------
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-    if (!canBid && ["placeBid", "checkBid", "armSnipe"].includes(msg.type)) { reply(trackOnly); return false; }
+    if (BID_MSGS[msg.type]) {
+      const kind = BID_MSGS[msg.type](msg);
+      getSettings().then((s) => {
+        if (!GHSites.canBid(site, kind, s)) return reply(notAllowed(kind));
+        if (msg.type === "placeBid") return placeBid(msg.amount).then(({ after, ...r }) => { reply(r); if (after) setTimeout(after, 50); });
+        if (msg.type === "checkBid")   // dry run: report what's there, click nothing
+          return waitFor(() => { const x = findBidControls(); return (x.input && x.button) || (site.openBidBox && site.openBidBox()) ? x : null; }, 8000)
+            .then((x) => reply({ input: !!x?.input || !!(site.openBidBox && site.openBidBox()), button: !!x?.button || !!(site.openBidBox && site.openBidBox()) }));
+        reply({ ok: true }); armSnipe(msg);
+      });
+      return true;
+    }
     if (msg.type === "scrapeListing") {
       waitFor(() => { const d = parseListing(); return d.price != null ? d : null; })
         .then((d) => reply(d || parseListing()));
@@ -36,24 +52,26 @@
         .then((r) => reply((r || []).map(({ card, ...rest }) => rest)));
       return true;
     }
-    if (msg.type === "placeBid") { placeBid(msg.amount).then(reply); return true; }
-    if (msg.type === "checkBid") {   // dry run: report what's there, click nothing
-      waitFor(() => { const x = findBidControls(); return x.input && x.button ? x : null; }, 8000)
-        .then((x) => reply({ input: !!x?.input, button: !!x?.button }));
-      return true;
-    }
     if (msg.type === "getEnd") { getEnd().then(reply); return true; }
     if (msg.type === "readAccount") {   // read only: the user's own My Bids / Won / Lost page
       reply(site.readAccountPages ? { site: site.id, items: site.readAccountPages(msg.kind) } : { site: site.id, items: [], error: "not supported" });
       return false;
     }
-    if (msg.type === "armSnipe") { reply({ ok: true }); armSnipe(msg); return false; }
   });
 
-  // Type the amount and click Bid Now, then wait for the Accept Bid step.
-  async function stageBid(amount, waitMs = 8000) {
+  // How the site takes a bid (M9). GovDeals and BidSpotter: type, press Bid,
+  // then a Confirm step on the same page ("confirmRequired"). GSA (unseen
+  // signed in): press Bid and click a confirm only if one shows up. Public
+  // Surplus: press Bid, and the review page that loads holds the confirm.
+  const flow = site.bidFlow || "page";
+  const confirmRequired = site.bidFlow ? !!site.confirmRequired : true;   // hand-written adapters (GovDeals) always confirm
+
+  // Show the bid box if the site hides it behind a button, then type the amount.
+  async function typeAmount(amount, waitMs) {
+    const opener = site.openBidBox && site.openBidBox();
+    if (opener) { opener.click(); await sleep(300); }
     const c = await waitFor(() => { const x = findBidControls(); return x.input && x.button ? x : null; }, waitMs);
-    if (!c) return { error: "Bid box or button not found. Are you signed in? (selectors: bidInput/bidButton)" };
+    if (!c) return { error: "Bid box or button not found. Are you signed in?" };
     // Set the value the way a framework-driven page (Angular/React) will notice.
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
     c.input.focus();
@@ -61,19 +79,77 @@
     c.input.dispatchEvent(new Event("input", { bubbles: true }));
     c.input.dispatchEvent(new Event("change", { bubbles: true }));
     await sleep(150);
-    c.button.click();
+    return { c };
+  }
+
+  // Type the amount and click Bid Now, then wait for the Accept Bid step.
+  // Only for sites that always confirm: there, pressing Bid Now places nothing.
+  async function stageBid(amount, waitMs = 8000) {
+    const t = await typeAmount(amount, waitMs);
+    if (t.error) return t;
+    t.c.button.click();
     const confirm = await waitFor(findConfirm, waitMs);
     if (!confirm) return { error: "Clicked Bid Now but no Accept Bid step appeared. Bid NOT confirmed; check the tab." };
     return { confirm };
   }
 
+  // What the page says after a bid, if the adapter can tell.
+  const pageText = () => (document.body ? document.body.innerText : "");
+  const outcome = (before) => (site.bidOutcome ? site.bidOutcome(before) : null);
+  function result(before, extra = {}) {
+    const o = outcome(before);
+    if (o && o.startsWith("failed")) return { ok: false, error: `${site.name} says: ${o.slice(8)}. Check the tab.` };
+    return { ok: true, confirmed: o === "placed", autoBid: autoBidOn(), ...extra,
+      ...(o === "placed" ? {} : { note: "The page didn't say the bid went in. Check the tab." }) };
+  }
+
   async function placeBid(amount) {
-    const st = await stageBid(amount);
-    if (st.error) return { ok: false, error: st.error };
-    const autoBid = autoBidOn();
-    ownClick(st.confirm);
+    if (flow === "nextpage") {
+      // The bid button loads a review page. Tell the background what to expect
+      // on it, answer before the page unloads, then press the button.
+      const t = await typeAmount(amount, 8000);
+      if (t.error) return { ok: false, error: t.error };
+      await chrome.runtime.sendMessage({ type: "expectVerify", key: listingKey(location.href), amount }).catch(() => {});
+      return { ok: true, pending: true, after: () => t.c.button.click() };
+    }
+    if (confirmRequired) {
+      const st = await stageBid(amount);
+      if (st.error) return { ok: false, error: st.error };
+      const autoBid = autoBidOn(), before = pageText();
+      ownClick(st.confirm);
+      await sleep(2000);
+      return site.bidOutcome ? result(before) : { ok: true, confirmed: true, autoBid };
+    }
+    // Confirm step not known: press Bid, then confirm if the site asks.
+    const t = await typeAmount(amount, 8000);
+    if (t.error) return { ok: false, error: t.error };
+    const before = pageText();
+    ownClick(t.c.button);
+    const confirm = await waitFor(findConfirm, 4000);
+    if (confirm) ownClick(confirm);
     await sleep(2000);
-    return { ok: true, confirmed: true, autoBid };
+    return result(before);
+  }
+
+  // ---------- review page of a "nextpage" site (Public Surplus) ----------
+  // Press its confirm only if GavelHawk sent this tab here for a bid in the
+  // last 90 s, and the page shows that same amount. Otherwise click nothing.
+  if (flow === "nextpage" && site.isVerifyPage && site.isVerifyPage(location.href)) {
+    chrome.runtime.sendMessage({ type: "takeVerify" }).then(async (p) => {
+      if (!p || !(p.amount > 0)) return;
+      const found = await waitFor(() => { const c = site.findVerifyConfirm(); return c && site.amountsShown().includes(+p.amount) ? c : null; }, 8000);
+      if (!found) {
+        const shown = site.amountsShown().includes(+p.amount);
+        return chrome.runtime.sendMessage({ type: "verifyResult", ok: false,
+          error: shown ? "The review page has no confirm button GavelHawk knows. Nothing was confirmed; finish it in the tab."
+            : `The review page doesn't show ${p.amount}. Nothing was confirmed; check the tab.` });
+      }
+      const before = pageText();
+      ownClick(found);
+      await sleep(2500);
+      const r = result(before);
+      chrome.runtime.sendMessage({ type: "verifyResult", ...r, autoBid: null }).catch(() => {});
+    }).catch(() => {});
   }
 
   // ---------- bids placed by hand (M3.2) ----------
@@ -155,6 +231,13 @@
       if (m.gone) { finished = true; clearInterval(iv); return; }
       if (m.stage) {
         if (dryRun) { port.postMessage({ staged: true, dry: true }); return; }
+        if (!confirmRequired) {
+          // Pressing Bid may place the bid here, so staging only types the amount.
+          const t = await typeAmount(amount, 4000);
+          staged = t.c ? t.c.button : null;
+          port.postMessage({ staged: !!staged, error: t.error });
+          return;
+        }
         const st = await stageBid(amount, 4000);
         staged = st.confirm || null;
         port.postMessage({ staged: !!staged, error: st.error });
@@ -166,9 +249,20 @@
         if (dryRun) {
           result = { ok: true, dry: true };
         } else {
-          let confirm = findConfirm();
-          if (!confirm) { const st = await stageBid(amount, 3000); confirm = st.confirm; if (!confirm) result = { ok: false, error: st.error }; }
-          if (confirm) { const autoBid = autoBidOn(); ownClick(confirm); result = { ok: true, autoBid }; }
+          if (!confirmRequired) {
+            let btn = staged && staged.isConnected ? staged : null;
+            if (!btn) { const t = await typeAmount(amount, 3000); btn = t.c ? t.c.button : null; if (!btn) result = { ok: false, error: t.error }; }
+            if (btn) {
+              ownClick(btn);
+              const c = await waitFor(findConfirm, 3000);
+              if (c) ownClick(c);
+              result = { ok: true, autoBid: autoBidOn() };
+            }
+          } else {
+            let confirm = findConfirm();
+            if (!confirm) { const st = await stageBid(amount, 3000); confirm = st.confirm; if (!confirm) result = { ok: false, error: st.error }; }
+            if (confirm) { const autoBid = autoBidOn(); ownClick(confirm); result = { ok: true, autoBid }; }
+          }
         }
         const firedBeforeEndMs = endAt == null ? null : Math.round(endAt - t);
         clearInterval(iv);

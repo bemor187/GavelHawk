@@ -4,6 +4,7 @@
 // URLs verified from live search results (2026-12-15): /itm/<id> and /itm/<slug>/<id>.
 GHGeneric.site({
   id: "ebay", name: "eBay",
+  bidTerms: "Track only. eBay's User Agreement bans robots and other automated access.",
   host: /(^|\.)ebay\.(com|ca|co\.uk|com\.au)$/i,
   listing: /\/itm\/(?:[^/?#]+\/)?(\d{9,})/i,
   // Search: terms bar automated access, so only in a tab you can see, when you press Search.

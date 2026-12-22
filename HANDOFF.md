@@ -2,6 +2,24 @@
 
 **Standing rule for every agent:** After each work session, add detailed updates (what changed, what works, what's next, honest limits) to `promotion.md` for the promotion team. Then re-add this exact note to the top of this handoff file whenever you rewrite it.
 
+## Bidding on more sites 2026-12-21 (Claude, branch `feat/more-bidding`, stacked on `feat/cross-site-search` / PR #2, PR open, not merged)
+Owner asked: "make bidding work for all of sites you can". No sign-ins, no bids, nothing clicked on a live site.
+
+- **Terms** (docs/bidding-terms.md): GSA Auctions has no clause against bidding tools; BidSpotter bans sniping (manual or
+  automated); Public Surplus bans robots that "monitor or copy" its pages; AllSurplus (Liquidity Services), HiBid, Proxibid,
+  ShopGoodwill ban robots/bots/automated means (ShopGoodwill names browser extensions). eBay, LiveAuctioneers, Municibid as in M8.
+  **Flag for the owner:** the Liquidity Services agreement also covers GovDeals, whose bidding is unchanged.
+- **Built:** `GHSites.canBid(site, kind, settings)` with kinds now/at/snipe; `capabilities.bid: "unverified"` + Settings >
+  Bidding switch (`settings.bidSites`, empty by default); kit bid flows (`cfg.bid`) for GSA (all kinds), BidSpotter (now only),
+  Public Surplus (now only, review page); dashboard "Now" option; search-row Bid picks an allowed kind; popup checks kinds;
+  page result read after a bid (only new page text counts).
+- **Verified:** 70 unit tests, 11 of them new bid tests on fake pages (tests/fixtures/{bidspotter,gsaauctions,publicsurplus}).
+  Selectors for BidSpotter and Public Surplus copied from live signed-out pages 2026-12-21.
+- **Not verified:** any bid on a live page; the GSA bid box and Public Surplus review page (both need a sign-in, never seen);
+  the extension loaded in Chrome with these changes; `tests/load.py` (Playwright not installed).
+- **Next (owner):** review/merge PR #2 then this PR; tick a site in Settings > Bidding; practice run (Now); one small real bid.
+  If a selector misses, save the bid box HTML (personal info stripped) to `tests/fixtures/<site>/`.
+
 ## ☀️ Morning summary: overnight run 2026-11-30 (Claude, unattended)
 
 **Done:** M1.2, M1.4, M2 (all five tasks), M3 (all five), M4 (all seven). **Partly done:** M1.1 (fixes in, final timing
