@@ -8,7 +8,9 @@ import "./core/migrate.js";
 import "./core/lifecycle.js";
 import "./core/xsearch.js";
 import "./core/alerts.js";
-const { GHStore, GHMigrate, GHSites, GHLifecycle, GHXSearch, GHAlerts } = globalThis;
+import "./core/budget.js";
+import "./core/comps.js";
+const { GHStore, GHMigrate, GHSites, GHLifecycle, GHXSearch, GHAlerts, GHBudget, GHComps } = globalThis;
 const { getSettings, cleanSettings, listingKey, milesBetween, money, siteEnabled } = globalThis.GH;
 
 const local = chrome.storage.local, session = chrome.storage.session;
@@ -149,7 +151,36 @@ async function refreshWatchlist(onlyId) {
     });
     for (const [t, m] of alerts) notify(t, m, it.url);
     if (saved) scheduleSettle(saved);
+    if (saved && ["won", "lost", "ended"].includes(saved.status)) await saveComp(saved);
   }
+}
+
+// ---------- sold-price comps (M10.4) ----------
+// Closing prices of auctions GavelHawk followed to the end, for "similar past closes".
+async function saveComp(rec) {
+  const entry = GHComps.fromRecord(rec);
+  if (!entry) return;
+  const { comps = [] } = await local.get("comps");
+  await local.set({ comps: GHComps.add(comps, entry) });
+}
+// Once per install: closes already in the store before comps existed.
+async function compsBackfill() {
+  const { compsBackfilled } = await local.get("compsBackfilled");
+  if (compsBackfilled) return;
+  await ready();
+  let { comps = [] } = await local.get("comps");
+  for (const r of await GHStore.all()) if (["won", "lost", "ended"].includes(r.status)) comps = GHComps.add(comps, GHComps.fromRecord(r));
+  await local.set({ comps, compsBackfilled: Date.now() });
+}
+
+// ---------- budget cap (M10.3) ----------
+async function budgetFor(url, amount) {
+  await ready();
+  const s = await getSettings();
+  const { bids = {} } = await local.get("bids");
+  const c = GHBudget.committed(await GHStore.all(), bids, recordId);
+  const chk = GHBudget.check(c, recordId(url) || url, amount, s.budgetCap);
+  return { ...chk, warning: GHBudget.warning(chk, money), count: c.items.length };
 }
 
 // One extra check just after an auction you bid on closes, to settle won/lost (M3.4).
@@ -198,6 +229,7 @@ async function importAccount(siteId, items) {
       return next;
     });
     n++;
+    if (it.status === "won" || it.status === "lost") { const rec = await GHStore.get(id); if (rec) await saveComp(rec); }
   }
   return { imported: n };
 }
@@ -719,6 +751,27 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         polling = true;
         try { await refreshWatchlist(); await checkSearches(); } finally { polling = false; }
         return "done";
+      case "budget":
+        return await budgetFor(msg.url || "", +msg.amount || 0);
+      case "budgetItems": {
+        await ready();
+        const { bids = {} } = await local.get("bids");
+        return GHBudget.committed(await GHStore.all(), bids, recordId);
+      }
+      case "comps": {
+        await compsBackfill();
+        const { comps = [] } = await local.get("comps");
+        return GHComps.similar(comps, msg.title || "", { excludeId: msg.url ? recordId(msg.url) : null, limit: msg.limit || 8 });
+      }
+      case "compsAll": {
+        await compsBackfill();
+        return (await local.get("comps")).comps || [];
+      }
+      case "removeComp": {
+        const { comps = [] } = await local.get("comps");
+        await local.set({ comps: comps.filter((c) => c.id !== msg.id) });
+        return true;
+      }
       case "setSearchAlert": {
         const { searches = {} } = await local.get("searches");
         if (!searches[msg.id]) return false;

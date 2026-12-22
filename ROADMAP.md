@@ -219,6 +219,14 @@ eBay, LiveAuctioneers and Municibid terms bar automated access, so they stay ope
 - [x] **M10.2 True cost with pickup gas** (PR A): optional gas line (miles × 2 ÷ MPG × gas price), off until a gas price
   is set. Shown on the listing panel, search badges, dashboard, and as "A $X bid really costs $Y" under the bid box in the
   popup, the dashboard Bids tab and the panel's My bid box.
+- [x] **M10.3 Budget cap** (PR B): Settings > Budget (0 = no limit). Counts your max (or highest) bid on every open
+  bidding/winning lot plus scheduled bids, once per lot; outbid lots and practice runs left out. Auctions tab shows
+  "On open bids $X of your $Y budget". Popup and Bids tab warn and need a second press when a bid would go over; the
+  panel's My bid box warns. It warns, it never blocks.
+- [x] **M10.4 Past closes** (PR B): closing prices of lots GavelHawk followed to the end (watched or bid on, or read from a
+  Won/Lost account page) in `chrome.storage.local.comps` (newest 2,000). Listing panel: "Past closes like this: median
+  $X (n)"; dashboard Past closes tab with search and Remove. Watched lots now get one look after close (lifecycle), so
+  their final price is caught; that's one extra background read per watched lot, on sites that allow background reads.
 
 ### M7: Release readiness (owner decides if and when)
 - [ ] Rename descriptions from "GovDeals" to "auctions" (manifest, README, popup).

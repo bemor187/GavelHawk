@@ -19,6 +19,7 @@
     gasPrice: 0,             // $ per gallon
     gasMpg: 25,              // your vehicle's miles per gallon (with the trailer, if you tow)
     gasRoundTrip: true,      // count the drive home too
+    budgetCap: 0,            // $ limit on all open bids across sites (0 = no limit)
     // Auction sites you use (Dashboard -> Settings). Only these get the panel,
     // background checks and cross-site search. New installs start with GovDeals;
     // an update also turns on every site you already have auctions from.
