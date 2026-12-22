@@ -451,8 +451,10 @@ async function fireBid(alarmId) {
     const chk = await ask(tab.id, { type: "checkBid" });
     const ok = chk?.input && chk?.button;
     const message = ok ? `Would have bid ${money(b.amount)}. Bid box found; nothing was clicked.`
-      : "Bid box not found. Are you signed in?";
-    await local.set({ lastBidResult: { title: ok ? "Dry run OK" : "Dry run FAILED", message, url: b.url, at: Date.now(), detail: { dryRun: true } } });
+      : chk?.error || (chk?.report?.signInLinkSeen ? "Bid box not found, and the page shows a sign-in link. Sign in to the site and try again."
+        : "Bid box not found. Are you signed in? The report in the Bids tab lists what the page has.");
+    await local.set({ lastBidResult: { title: ok ? "Dry run OK" : "Dry run FAILED", message, url: b.url, at: Date.now(),
+      detail: { dryRun: true, kind: b.kind || "at", report: chk?.report || null } } });
     return notify(ok ? "Dry run OK" : "Dry run FAILED", message, b.url);
   }
   let res = await ask(tab.id, { type: "placeBid", amount: b.amount, kind: b.kind || "at" });
@@ -547,7 +549,9 @@ chrome.runtime.onConnect.addListener((port) => {
     if (m.done) {
       const when = m.firedBeforeEndMs == null ? "" : ` ${(m.firedBeforeEndMs / 1000).toFixed(1)}s before close`;
       const detail = { firedBeforeEndMs: m.firedBeforeEndMs, resumed: !!sn.resumed };
-      if (m.dry) return finishSnipe(id, "Dry run OK", `Would have bid ${money(b.amount)}${when}`, detail);
+      if (m.dry) return m.ok === false
+        ? finishSnipe(id, "Dry run FAILED", (m.error || "Bid box not found.") + " The report in the Bids tab lists what the page has.", { ...detail, report: m.report || null })
+        : finishSnipe(id, "Dry run OK", `Would have bid ${money(b.amount)}${when}. Bid box found; nothing was clicked.`, { ...detail, report: m.report || null });
       if (m.ok) recordBid({ url: b.url, title: b.title, highBidder: m.highBidder },
         { amount: b.amount, source: "gavelhawk-snipe", autoBid: m.autoBid });
       if (m.ok) finishSnipe(id, "Bid placed", `${money(b.amount)}${when} on ${b.title || "listing"}` +

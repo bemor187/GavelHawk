@@ -22,8 +22,19 @@ Read 2026-12-21 (America/New_York) unless noted. Quotes are short excerpts; read
 - **GSA Auctions**: a live lot, signed out, 2026-12-21, shows only a "Place Bid" button (`usa-button`). The box behind it hasn't been seen; GavelHawk looks for an amount box and submit button in a dialog, and clicks a confirm only if one appears.
 - **Public Surplus**: a live auction, signed out, 2026-12-21: form `theform` posting to `/sms/<auc>/bid/verify`, amount `#maxBidAmount`, button `#sendOfferButton` ("Submit"). The review page needs a sign-in and hasn't been seen; GavelHawk presses its confirm only when the page shows the typed amount, within 90 seconds of its own Submit.
 
-## Before you count on a site
+## Before you count on a site: practice checklist
 
-1. Dashboard > Settings > Bidding: tick the site.
-2. Bids tab: pick a lot, tick Practice run, choose Now. Nothing is clicked; the result says whether the bid box was found.
-3. One small real bid on a lot you'd be happy to win. Tell the agent what happened (or paste the page's bid box HTML with personal info removed) so selectors can be fixed.
+Do this once per site, signed in to that site in Chrome. A practice run clicks nothing.
+
+1. Dashboard > Settings > Bidding: tick the site (GovDeals needs no tick).
+2. Bids tab: paste a lot's URL, any amount, tick **Practice run**, pick the kind of bid, press **Schedule** twice (the second press confirms).
+   - GSA Auctions, GovDeals: try **Now** and **Seconds before close** (pick a lot closing in the next hour or two).
+   - BidSpotter, Public Surplus: **Now** only.
+3. Read **Last bid or practice run** in the Bids tab:
+   - "Dry run OK" with an amount box and bid button named: the parts are found.
+   - "Dry run FAILED": the box lists the bid-like parts the page has. Press **Copy report** and paste it to the agent; that's enough to fix the selectors. The report has element ids, names, classes and button labels only, never what's typed in a box.
+   - "the page shows a sign-in link": sign in to the site and run it again.
+4. Then one small real bid with **Now** on a lot you'd be happy to win. Check the site's own page afterwards.
+   - GSA Auctions: the box behind "Place Bid" has never been seen; if the real bid doesn't go in, run a practice run with the box open and copy the report.
+   - Public Surplus: GavelHawk presses the review page's button only if that page shows your amount. If it stops there, finish in the tab and copy the report from a practice run.
+5. Tell the agent which sites passed; those can switch from "off until you turn it on" to on by default (`bid: true`).

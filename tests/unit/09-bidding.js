@@ -225,6 +225,49 @@ module.exports = ({ test, assert, loadScripts, read, FIX }) => {
     assert.ok(/doesn't show 13/.test(bad.result.error), bad.result.error);
   });
 
+  test("practice report (fake page): names the bid parts it found", async () => {
+    const p = loadContent("bidspotter/lot-bidbox.html", LOT.bidspotter, { bidSites: ["bidspotter"] });
+    const r = await p.ask({ type: "checkBid" });
+    assert.equal(r.input, true);
+    assert.equal(r.report.found, true);
+    assert.ok(/^input#timedBidAmount/.test(r.report.input), r.report.input);
+    assert.ok(/^a#timedBidButton/.test(r.report.button), r.report.button);
+    assert.equal(r.report.confirmStep, "confirm on the page");
+    assert.deepEqual(Array.from(r.report.candidates), []);
+  });
+
+  test("practice report (fake page): lists bid-like parts when the box isn't found, never a typed value or password box", async () => {
+    const p = loadContent("bidspotter/lot-no-bidbox.html", LOT.bidspotter, { bidSites: ["bidspotter"] });
+    const r = await p.ask({ type: "checkBid" });
+    assert.equal(r.input, false);
+    const rep = r.report;
+    assert.equal(rep.found, false);
+    assert.equal(rep.signInLinkSeen, true);
+    const all = rep.candidates.join("\n");
+    assert.ok(/input#maxBidNew\[name=maxBid\]\[type=text\]/.test(all), all);
+    assert.ok(/button#placeBidNew/.test(all), all);
+    assert.ok(!/999/.test(JSON.stringify(rep)), "no typed value");
+    assert.ok(!/#pw|password/i.test(all), "no password box");
+    assert.ok(!/Watch/.test(all), "only bid-like parts");
+  });
+
+  test("GSA (fake page): a practice snipe with no bid box reports failure and clicks nothing", async () => {
+    const p = loadContent("bidspotter/lot-no-bidbox.html", LOT.gsaauctions.replace("385400", "385401"), { bidSites: ["gsaauctions"] });
+    // the page is served under a GSA URL, so the GSA adapter reads it
+    const log = [];
+    p.document.getElementById("placeBidNew").addEventListener("click", () => log.push("click"));
+    assert.equal((await p.ask({ type: "armSnipe", bidId: "d1", amount: 5, dryRun: true })).ok, true);
+    for (let i = 0; i < 60 && !p.ports.length; i++) await sleep(250);
+    const port = p.ports[0];
+    await port.fn({ stage: true });
+    await port.fn({ fire: true });
+    const done = port.out.find((m) => m.done);
+    assert.equal(done.ok, false);
+    assert.equal(done.dry, true);
+    assert.equal(done.report.found, false);
+    assert.deepEqual(log, []);
+  });
+
   test("confirm finder never picks Buy it now, Cancel, or the bid button itself", () => {
     const { GHGeneric } = loadScripts(ALL);
     const html = `<div class="modal"><button>Buy it now</button><button>Cancel</button><button id="b">Bid</button><button>Confirm purchase</button></div>`;

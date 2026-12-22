@@ -36,8 +36,7 @@
         if (!GHSites.canBid(site, kind, s)) return reply(notAllowed(kind));
         if (msg.type === "placeBid") return placeBid(msg.amount).then(({ after, ...r }) => { reply(r); if (after) setTimeout(after, 50); });
         if (msg.type === "checkBid")   // dry run: report what's there, click nothing
-          return waitFor(() => { const x = findBidControls(); return (x.input && x.button) || (site.openBidBox && site.openBidBox()) ? x : null; }, 8000)
-            .then((x) => reply({ input: !!x?.input || !!(site.openBidBox && site.openBidBox()), button: !!x?.button || !!(site.openBidBox && site.openBidBox()) }));
+          return waitFor(() => bidReport().found, 8000).then(() => { const r = bidReport(); reply({ input: r.found, button: r.found, report: r }); });
         reply({ ok: true }); armSnipe(msg);
       });
       return true;
@@ -91,6 +90,44 @@
     const confirm = await waitFor(findConfirm, waitMs);
     if (!confirm) return { error: "Clicked Bid Now but no Accept Bid step appeared. Bid NOT confirmed; check the tab." };
     return { confirm };
+  }
+
+  // ---------- practice-run report (M9.8) ----------
+  // What a practice run saw, so a missed selector can be fixed without
+  // anyone signing in for the agent: the bid parts found, and when they
+  // weren't, the page's own inputs and buttons that look bid-related.
+  // Ids, names, classes and button labels only: never what's typed in a box.
+  const BIDDY = /\b(bid|bidding|offer|submit|confirm|place)\b/i;
+  function describe(el) {
+    if (!el) return null;
+    const label = (el.getAttribute("aria-label") || el.getAttribute("placeholder") ||
+      (el.tagName === "INPUT" ? (["button", "submit"].includes(el.type) ? el.value : "") : el.textContent) || "")
+      .replace(/\s+/g, " ").trim().slice(0, 40);
+    const cls = String(el.getAttribute("class") || "").trim().split(/\s+/).filter(Boolean).slice(0, 3).map((c) => "." + c).join("");
+    return el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.getAttribute("name") ? `[name=${el.getAttribute("name")}]` : "") +
+      (el.tagName === "INPUT" ? `[type=${el.type}]` : "") + cls + (label ? ` "${label}"` : "");
+  }
+  function bidReport() {
+    const { isVisible } = GHParseUtil;
+    const c = findBidControls();
+    const opener = !c.input && site.openBidBox ? site.openBidBox() : null;
+    const found = !!((c.input && c.button) || opener);
+    const signIn = [...document.querySelectorAll("a, button")].some((el) => isVisible(el) && /^\s*(log\s*in|sign\s*in|login)\s*$/i.test(el.textContent || ""));
+    let candidates = [];
+    if (!found) {
+      const fields = [...document.querySelectorAll("input, textarea")].filter((el) => isVisible(el) &&
+        !["hidden", "password", "checkbox", "radio", "search", "button", "submit"].includes(el.type) &&
+        BIDDY.test([el.id, el.getAttribute("name"), el.getAttribute("placeholder"), el.getAttribute("aria-label")].join(" ")));
+      const buttons = [...document.querySelectorAll("button, a, input[type=submit], input[type=button]")].filter((el) => isVisible(el) &&
+        BIDDY.test(el.tagName === "INPUT" ? el.value : el.textContent || "") && (el.textContent || el.value || "").trim().length <= 40);
+      candidates = [...fields, ...buttons].slice(0, 10).map(describe);
+    }
+    return {
+      site: site.id, url: location.href.split("#")[0].split("?")[0] + (location.search && /auc=\d+/.test(location.search) ? "?" + location.search.match(/auc=\d+/)[0] : ""),
+      found, input: describe(c.input), button: describe(c.button), opener: describe(opener),
+      confirmStep: flow === "nextpage" ? "review page" : confirmRequired ? "confirm on the page" : "confirm if the site shows one",
+      signInLinkSeen: signIn, candidates
+    };
   }
 
   // What the page says after a bid, if the adapter can tell.
@@ -247,7 +284,9 @@
         const t = Date.now(), endAt = closeLocal();
         let result;
         if (dryRun) {
-          result = { ok: true, dry: true };
+          const rep = bidReport();
+          result = rep.found ? { ok: true, dry: true, report: rep }
+            : { ok: false, dry: true, report: rep, error: "Bid box not found. Nothing was clicked." };
         } else {
           if (!confirmRequired) {
             let btn = staged && staged.isConnected ? staged : null;
