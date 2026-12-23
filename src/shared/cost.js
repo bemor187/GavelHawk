@@ -2,10 +2,10 @@
 // content script and as a side-effect import in module pages.
 (function () {
   const DEFAULT_SETTINGS = {
-    homeZip: "34951",        // where you pick up from
+    homeZip: "",             // where you pick up from; blank until you set it (no miles until then)
     maxMiles: 80,            // furthest you'll drive for pickup
     buyerPremiumPct: 10,     // varies by seller, check each listing
-    salesTaxPct: 6.5,        // set to your local rate, 0 if exempt
+    salesTaxPct: 0,          // set to your local rate in Settings (0 until you do)
     pollMinutes: 30,         // how often to check watchlist and searches
     hideTooFar: true,        // filter: hide listings past maxMiles
     hideOverMax: false,      // filter: hide listings past a search's max price

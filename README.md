@@ -52,10 +52,10 @@ Everything is changeable in **Dashboard → Settings**:
 
 | Setting | Default |
 |---|---|
-| Home ZIP | 34951 |
+| Home ZIP | blank (set it on first run; no miles until you do) |
 | Max distance | 80 miles |
 | Buyer's premium | 10% (varies by seller, check the listing) |
-| Sales tax | 6.5% |
+| Sales tax | 0% (set your local rate) |
 | Check every | 30 minutes |
 | Gas price | 0 = gas left out of true cost |
 | Vehicle MPG | 25 |

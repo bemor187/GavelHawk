@@ -32,8 +32,10 @@ async function ensurePollAlarm() {
   await chrome.alarms.clear("poll");
   chrome.alarms.create("poll", { periodInMinutes: Math.max(5, +s.pollMinutes || 30) });
 }
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async ({ reason } = {}) => {
   const { settings, searches = {} } = await local.get(["settings", "searches"]);
+  // A brand-new install opens Settings once, so the home ZIP and tax get set.
+  if (reason === "install" && !settings) chrome.tabs.create({ url: chrome.runtime.getURL("src/dashboard/dashboard.html#settings") });
   const clean = cleanSettings(settings);
   if (settings && !Array.isArray(settings.enabledSites)) {
     // Update from before per-site toggles (M8): keep on every site you

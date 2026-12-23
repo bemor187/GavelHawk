@@ -4,7 +4,7 @@ module.exports = ({ test, assert, loadScripts }) => {
   const { GHAlerts } = loadScripts(["src/core/alerts.js"]);
 
   test("gas is off until a gas price is set", () => {
-    const s = GH.cleanSettings({});
+    const s = GH.cleanSettings({ salesTaxPct: 6.5 });
     assert.equal(s.gasPrice, 0);
     assert.equal(GH.gasCost(40, s), null);
     const c = GH.trueCost(100, s, 40);
@@ -13,7 +13,7 @@ module.exports = ({ test, assert, loadScripts }) => {
   });
 
   test("gas = round-trip miles / mpg * price, added to the total", () => {
-    const s = GH.cleanSettings({ gasPrice: 3, gasMpg: 20 });
+    const s = GH.cleanSettings({ gasPrice: 3, gasMpg: 20, salesTaxPct: 6.5 });
     const c = GH.trueCost(100, s, 50);
     assert.equal(c.tripMiles, 100);
     assert.ok(Math.abs(c.gas - 15) < 1e-9);
