@@ -52,8 +52,6 @@ GavelHawk has no server, no analytics, no ads network and no tracking. The only 
 - **alarms**: to check your watched lots and saved searches on a schedule and to time bids.
 - **notifications**: for outbid, ending-soon, new-match, won and lost alerts.
 - **offscreen**: to read search-results pages in the background without opening a tab.
-- **tabs**: to open listings and search pages in a tab when a site needs one, and to know which auction page
-  you are on when you open the GavelHawk button.
 
 ## Children
 
