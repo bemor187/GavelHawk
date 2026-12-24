@@ -34,4 +34,11 @@ module.exports = ({ test, assert, loadScripts }) => {
     assert.equal(s.homeZip, "99999");
     assert.equal("roundTrip" in s, false);
   });
+
+  test("store defaults: no home ZIP or tax rate shipped to new users", () => {
+    assert.equal(GH.DEFAULT_SETTINGS.homeZip, "");
+    assert.equal(GH.DEFAULT_SETTINGS.salesTaxPct, 0);
+    assert.equal(GH.placePath(GH.cleanSettings({}).homeZip), null);
+    assert.equal(GH.cleanSettings({ homeZip: "34951" }).homeZip, "34951");
+  });
 };
