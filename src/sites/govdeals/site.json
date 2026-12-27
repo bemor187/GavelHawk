@@ -3,5 +3,5 @@
   "name": "GovDeals",
   "matches": ["https://www.govdeals.com/*"],
   "hosts": [],
-  "pagehook": true
+  "pagehook": false
 }

@@ -360,12 +360,16 @@
       // Track only until a site's bid flow passes a dry run and an
       // owner-approved live bid (ROADMAP site adapter loop). A kit site with a
       // bid flow ships as bid: "unverified": off until the owner turns it on.
-      capabilities: { track: true, alerts: true, bid: cfg.bid ? "unverified" : false, at: false, snipe: false, account: false,
+      // Background checks (alerts) are off unless the adapter turns them on:
+      // only a site whose terms allow automated reading gets them (store build).
+      capabilities: { track: true, alerts: false, bid: cfg.bid ? "unverified" : false, at: false, snipe: false, account: false,
         ...(cfg.capabilities || {}) },
       verified: cfg.verified || "url-only",
       notes: cfg.notes || "",
       // What the site's own terms say about bidding tools, shown in Settings.
       bidTerms: cfg.bidTerms || null,
+      // What GavelHawk does on the site and why, in one line for Settings.
+      termsNote: cfg.termsNote || null,
       search: cfg.search || null,       // { url: "...{q}...", mode: "fetch" | "tab" | "visible" }, see registry.js
       matches, isListingUrl, listingKey,
       parseListing, parseResults,

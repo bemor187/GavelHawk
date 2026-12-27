@@ -28,11 +28,11 @@
     <div id="welcome" class="welcome" hidden>
       <div class="welcome-head"><b>Getting started with GavelHawk</b> <button id="welcomeClose" class="secondary small" title="Hide these tips. You can bring them back from Settings.">Got it</button></div>
       <ol>
-        <li><b>Pick your sites.</b> Only GovDeals is on at first. Turn on the others you use in <a href="#settings">Settings</a>, or tap <b>+ Add</b> next to a site on <a href="#search">Search all sites</a>.</li>
+        <li><b>Pick your sites.</b> GSA Auctions, Public Surplus and BidSpotter are on at first. Turn on the others you use in <a href="#settings">Settings</a>, or tap <b>+ Add</b> next to a site on <a href="#search">Search all sites</a>.</li>
         <li><b>No account needed to search.</b> GavelHawk reads public listings while you're logged out. You only need an account on a site to bid there.</li>
         <li><b>Set your home ZIP and travel distance</b> in <a href="#settings">Settings</a> so miles and pickup filters work.</li>
-        <li><b>Search, then save it.</b> Type what you want on <a href="#search">Search all sites</a>, filter the list, hide what you don't want, and press <b>Save this search</b> to get alerts for new items.</li>
-        <li><b>Bid.</b> GavelHawk bids on GovDeals, and on GSA Auctions, BidSpotter and Public Surplus once you tick them in <a href="#settings">Settings</a> &gt; Bidding. Every bid asks you to confirm. Be logged in to the site and keep Chrome open when a timed bid fires. Other sites are track only: open the lot and bid there.</li>
+        <li><b>Search, then save it.</b> Type what you want on <a href="#search">Search all sites</a>, and each site's results open in a tab you look at (most sites' terms ban automated reading). New-item alerts work on GSA Auctions: open its search, then press <b>Save this search</b> in the GavelHawk bar.</li>
+        <li><b>Bid.</b> GavelHawk bids only where a site's terms allow it: GSA Auctions (now, at a set time or seconds before close), BidSpotter and Public Surplus (Bid now only), once you tick them in <a href="#settings">Settings</a> &gt; Bidding. Every bid asks you to confirm. Be logged in to the site and keep Chrome open when a timed bid fires. On other sites, open the lot and bid there; GavelHawk only helps on pages you open.</li>
       </ol>
     </div>
     <section id="auctions">
@@ -70,7 +70,7 @@
       <div id="xNudge" class="nudge" hidden></div>
       <div id="xSites" class="xsites"></div>
       <div id="xOff" class="xsites off" hidden></div>
-      <p class="hint" id="xHint">Turn sites on in <a href="#settings">Settings</a>. Sites marked <i>in a tab</i> are read in a hidden tab that closes by itself; sites marked <i>you look</i> open in a normal tab because their terms bar automated reading.</p>
+      <p class="hint" id="xHint">Turn sites on in <a href="#settings">Settings</a>. Each site opens in a normal tab you look at, because their terms bar automated reading. GSA Auctions has no keyword link, so it opens its own search page.</p>
       <details class="filterbox" open><summary>Filters</summary>
         <div class="franges" id="xFilters">
           <label>Price $ <input id="xPmin" type="number" min="0" placeholder="min"> – <input id="xPmax" type="number" min="0" placeholder="max"></label>
@@ -98,7 +98,7 @@
 
     <section id="searches">
       <h2>Saved searches</h2>
-      <p class="hint">Save a search from <a href="#search">Search all sites</a> to check every site at once, or click <b>Save this search</b> in the GavelHawk bar on a site's results page, or paste a results URL here. Checks run in the background; sites whose terms bar that are skipped.</p>
+      <p class="hint">Save a search from <a href="#search">Search all sites</a> to check every site at once, or click <b>Save this search</b> in the GavelHawk bar on a site's results page, or paste a results URL here. Checks run in the background only on GSA Auctions; other sites' terms bar that, so they are skipped.</p>
       <form id="searchForm" class="inline">
         <input id="sName" placeholder="Name, e.g. Pickups under $5k" required>
         <input id="sUrl" placeholder="Search results URL from one site" required>
@@ -110,7 +110,7 @@
 
     <section id="bids">
       <h2>Scheduled bids</h2>
-      <p class="hint">GavelHawk bids on GovDeals, and on GSA Auctions, BidSpotter and Public Surplus once you turn them on in Settings &gt; Bidding. BidSpotter and Public Surplus take Bid now only (their terms). Every bid asks you to confirm first. Chrome must be open and you must be signed in to the site when a bid fires.</p>
+      <p class="hint">GavelHawk bids on GSA Auctions, BidSpotter and Public Surplus once you turn them on in Settings &gt; Bidding. BidSpotter and Public Surplus take Bid now only (their terms). Other sites' terms ban bots, so bid there on the site. Every bid asks you to confirm first. Chrome must be open and you must be signed in to the site when a bid fires.</p>
       <form id="bidForm" class="inline">
         <input id="bUrl" placeholder="Listing URL" required>
         <input id="bAmt" type="number" min="1" placeholder="Bid $" required>
@@ -167,7 +167,7 @@
       <p class="hint">Turn on the sites you use. Only these get the GavelHawk panel, background checks and Search all sites. Changes save right away. You don't need an account on a site to search it; you only need one to bid there.</p>
       <div id="siteList" class="sitelist"></div>
       <h3>Bidding</h3>
-      <p class="hint">GavelHawk can bid on these sites, but their bid steps have only been read on signed-out pages and tried on fake pages. Turn one on to let GavelHawk bid there. Then do a practice run, and one small real bid you pick, before you count on it. Sites not listed here are track only: their terms ban bots and automated access, or (GovDeals) bidding is already on.</p>
+      <p class="hint">GavelHawk can bid on these sites, but their bid steps have only been read on signed-out pages and tried on fake pages. Turn one on to let GavelHawk bid there. Then do a practice run, and one small real bid you pick, before you count on it. Sites not listed here are track only: their terms ban bots and automated access.</p>
       <div id="bidSiteList" class="sitelist"></div>
       <h3>Cost and alerts</h3>
       <form id="settingsForm" class="grid">
@@ -221,7 +221,6 @@
   <script src="../sites/municibid/adapter.js"></script>
   <script src="../sites/proxibid/adapter.js"></script>
   <script src="../sites/publicsurplus/adapter.js"></script>
-  <script src="../sites/shopgoodwill/adapter.js"></script>
   <!-- /gh:sites -->
   <script src="../core/store.js"></script>
   <script src="../core/migrate.js"></script>

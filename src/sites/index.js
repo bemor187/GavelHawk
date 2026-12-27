@@ -11,4 +11,3 @@ import "./liveauctioneers/adapter.js";
 import "./municibid/adapter.js";
 import "./proxibid/adapter.js";
 import "./publicsurplus/adapter.js";
-import "./shopgoodwill/adapter.js";

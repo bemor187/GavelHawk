@@ -26,9 +26,12 @@
     ushipLink: "",
     showShipQuote: true,     // show the "Get a shipping quote" button when a link is set
     // Auction sites you use (Dashboard -> Settings). Only these get the panel,
-    // background checks and cross-site search. New installs start with GovDeals;
-    // an update also turns on every site you already have auctions from.
-    enabledSites: ["govdeals"],
+    // background checks and cross-site search. New installs start with the
+    // three sites whose terms allow GavelHawk's bidding (store build,
+    // 2026-12-27); GovDeals and AllSurplus start off because their user
+    // agreement bans robots and storing listing data. An update keeps the
+    // sites you already had on.
+    enabledSites: ["gsaauctions", "publicsurplus", "bidspotter"],
     // Sites whose bid flow hasn't been checked on a live signed-in page yet
     // (GSA Auctions, BidSpotter, Public Surplus). GavelHawk only bids there
     // once you tick the site under Dashboard -> Settings -> Bidding (M9).

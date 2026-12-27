@@ -23,7 +23,6 @@ module.exports = ({ test, assert, loadPage, loadScripts }) => {
     ["proxibid", "https://www.proxibid.com/asp/LotDetail.asp?ahid=4306&aid=90568&lid=23487569", "23487569"],
     ["bidspotter", "https://www.bidspotter.com/en-us/auction-catalogues/bscgr/catalogue-id-bscgr10063/lot-4e5d47ac-6aa7-41ef-8f39-b2d80163dd6e", "4e5d47ac-6aa7-41ef-8f39-b2d80163dd6e"],
     ["liveauctioneers", "https://www.liveauctioneers.com/item/156015415_lot-of-world-stamps/", "156015415"],
-    ["shopgoodwill", "https://shopgoodwill.com/item/286820476", "286820476"],
     ["ebay", "https://www.ebay.com/itm/310184281654", "310184281654"],
     ["ebay", "https://www.ebay.com/itm/250-AUCTION-BID-CARDS-PRE-NUMBERED-PERSONALIZED-/310184275177", "310184275177"]
   ];
@@ -34,8 +33,7 @@ module.exports = ({ test, assert, loadPage, loadScripts }) => {
     "https://www.bidspotter.com/en-us/auction-catalogues/bscequi/catalogue-id-bscequi10086",
     "https://m.publicsurplus.com/sms/list/current?orgid=1239",
     "https://www.liveauctioneers.com/price-result/lot-of-toys/",
-    "https://www.ebay.com/help/buying/bidding/bidding?id=4003",
-    "https://shopgoodwill.com/help/faqdetail/place-your-bid"
+    "https://www.ebay.com/help/buying/bidding/bidding?id=4003"
   ];
 
   test("every site folder registers an adapter", () => {
@@ -63,22 +61,26 @@ module.exports = ({ test, assert, loadPage, loadScripts }) => {
       "https://evilhibid.com/lot/1", "https://hibid.com.evil.net/lot/1"]) assert.equal(GHSites.forUrl(url), null, url);
   });
 
-  test("kit sites are track only (bid flows: see 09-bidding); GovDeals keeps bidding; eBay gets no background checks", () => {
+  test("only GSA Auctions, BidSpotter and Public Surplus bid (see 09-bidding); only GSA Auctions gets background checks", () => {
     const { GHSites } = loadScripts(ALL);
     // M9: these three have bid flows, off until the owner turns them on.
     const BID_FLOW = ["gsaauctions", "bidspotter", "publicsurplus"];
     for (const s of GHSites.all()) {
-      if (s.id === "govdeals" || BID_FLOW.includes(s.id)) continue;
+      if (BID_FLOW.includes(s.id)) continue;
       assert.equal(s.capabilities.bid, false, s.id);
       assert.equal(s.capabilities.snipe, false, s.id);
+      // GovDeals keeps its page readers (to notice a bid you place by hand); it just never bids.
+      if (s.id === "govdeals") continue;
       assert.equal(s.findBidControls().input, null, s.id);
       assert.equal(s.findConfirm(), null, s.id);
     }
-    assert.equal(GHSites.can("https://www.govdeals.com/en/asset/4321/1001", "bid"), true);
+    assert.equal(GHSites.can("https://www.govdeals.com/en/asset/4321/1001", "bid"), false, "store build: no GovDeals bidding");
     for (const id of BID_FLOW) assert.equal(GHSites.byId(id).capabilities.bid, "unverified", id);
     assert.equal(GHSites.can("https://hibid.com/lot/288264275/x", "bid"), false);
     assert.equal(GHSites.can("https://www.ebay.com/itm/310184281654", "alerts"), false);
-    assert.equal(GHSites.can("https://hibid.com/lot/288264275/x", "alerts"), true);
+    assert.equal(GHSites.can("https://hibid.com/lot/288264275/x", "alerts"), false);
+    assert.equal(GHSites.can("https://www.gsaauctions.gov/auctions/preview/383003", "alerts"), true);
+    assert.equal(GHSites.byId("shopgoodwill"), null, "ShopGoodwill bans unauthorized browser extensions");
     assert.equal(GHSites.can("https://example.com/", "track"), false);
   });
 

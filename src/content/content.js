@@ -202,7 +202,8 @@
   }, true);
 
   // ---------- exact close time ----------
-  // pagehook.js forwards GovDeals' own bid-box and server-clock responses.
+  // A page hook could forward a site's own bid-box and server-clock responses.
+  // None ships in the store build (GovDeals' hook was removed 2026-12-27).
   const apiData = { endsAt: null, key: null, skew: 0, haveClock: false };   // skew = server clock - PC clock
   // The single-page app keeps this script alive across listings, so only use
   // an end time that belongs to the listing now on screen.

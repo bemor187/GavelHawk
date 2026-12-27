@@ -14,28 +14,29 @@ module.exports = ({ test, assert, loadPage, loadScripts, FIX }) => {
   test("search links: query is URL-encoded into each site's search page", () => {
     assert.equal(GHSites.searchUrl("hibid", "ford f-150 & trailer"), "https://hibid.com/lots?q=ford%20f-150%20%26%20trailer");
     assert.equal(GHSites.searchUrl("govdeals", " truck "), "https://www.govdeals.com/en/search?kWord=truck");
-    assert.ok(GHSites.searchUrl("shopgoodwill", "lamp").startsWith("https://shopgoodwill.com/categories/listing?st=lamp&"));
     assert.equal(GHSites.searchUrl("gsaauctions", "truck"), null);           // no keyword link
     assert.equal(GHSites.searchUrl("nosuchsite", "truck"), null);
   });
 
   test("every site has a search mode, and sites whose terms bar automation are never read", () => {
     const modes = Object.fromEntries(GHSites.all().map((s) => [s.id, GHSites.searchMode(s)]));
-    assert.deepEqual(modes, { allsurplus: "tab", bidspotter: "tab", ebay: "visible", govdeals: "tab", gsaauctions: null,
-      hibid: "fetch", liveauctioneers: "visible", municibid: "visible", proxibid: "tab", publicsurplus: "fetch", shopgoodwill: "tab" });
-    for (const id of ["ebay", "liveauctioneers", "municibid"]) assert.equal(GHSites.byId(id).capabilities.alerts, false, id);
+    // Store build (2026-12-27): every site with a keyword link opens it in a tab you look at.
+    assert.deepEqual(modes, { allsurplus: "visible", bidspotter: "visible", ebay: "visible", govdeals: "visible", gsaauctions: null,
+      hibid: "visible", liveauctioneers: "visible", municibid: "visible", proxibid: "visible", publicsurplus: "visible" });
+    for (const s of GHSites.all()) assert.equal(s.capabilities.alerts, s.id === "gsaauctions", s.id);
   });
 
   test("plan: only sites you turned on, visible/terms sites skipped in background checks", () => {
     const on = ["govdeals", "hibid", "ebay", "gsaauctions"];
     const p = GHXSearch.plan(GHSites.all(), "truck", on);
-    assert.deepEqual(JSON.parse(JSON.stringify(p.map((x) => [x.id, x.mode, x.why]))), [["ebay", "visible", null], ["govdeals", "tab", null],
-      ["gsaauctions", null, "manual"], ["hibid", "fetch", null]]);
+    assert.deepEqual(JSON.parse(JSON.stringify(p.map((x) => [x.id, x.mode, x.why]))), [["ebay", "visible", null], ["govdeals", "visible", null],
+      ["gsaauctions", null, "manual"], ["hibid", "visible", null]]);
     assert.equal(p.find((x) => x.id === "gsaauctions").url, "https://www.gsaauctions.gov/auctions/search");
     const bg = GHXSearch.plan(GHSites.all(), "truck", on, { background: true });
     assert.equal(bg.find((x) => x.id === "ebay").why, "not-background");
     assert.equal(bg.find((x) => x.id === "ebay").mode, null);
-    assert.equal(bg.find((x) => x.id === "hibid").mode, "fetch");
+    assert.equal(bg.find((x) => x.id === "hibid").why, "not-background");
+    assert.equal(bg.find((x) => x.id === "govdeals").why, "not-background");
     const one = GHXSearch.plan(GHSites.all(), "truck", on, { siteIds: ["hibid"] });
     assert.deepEqual([...one].map((x) => x.id), ["hibid"]);
   });
@@ -83,14 +84,17 @@ module.exports = ({ test, assert, loadPage, loadScripts, FIX }) => {
     assert.equal(GHXSearch.fresh(R, next.seen, false).fresh.length, 0);
   });
 
-  test("site toggles: GovDeals on by default, list kept through cleanSettings", () => {
+  test("site toggles: the three bidding sites on by default, GovDeals off, list kept through cleanSettings", () => {
     const d = GH.cleanSettings(undefined);
-    assert.deepEqual([...d.enabledSites], ["govdeals"]);
-    assert.ok(GH.siteEnabled("govdeals", d));
+    const DEF = ["gsaauctions", "publicsurplus", "bidspotter"];
+    assert.deepEqual([...d.enabledSites], DEF);
+    assert.ok(GH.siteEnabled("gsaauctions", d));
+    assert.ok(!GH.siteEnabled("govdeals", d), "GovDeals starts off (terms)");
     assert.ok(!GH.siteEnabled("hibid", d));
     const s = GH.cleanSettings({ enabledSites: ["hibid", "hibid", "ebay"] });
     assert.deepEqual([...s.enabledSites], ["hibid", "ebay"]);
-    assert.deepEqual([...GH.cleanSettings({ enabledSites: "junk" }).enabledSites], ["govdeals"]);
+    assert.deepEqual([...GH.cleanSettings({ enabledSites: "junk" }).enabledSites], DEF);
+    assert.deepEqual([...GH.cleanSettings({ enabledSites: ["govdeals"] }).enabledSites], ["govdeals"], "an update keeps your sites");
   });
 
   test("parseResults reads a fetched page that isn't the open one", () => {

@@ -322,6 +322,10 @@ async function checkSearches(onlyId) {
 }
 
 // ---------- cross-site search (M8) ----------
+// Store build (2026-12-27): no site uses "fetch" or "tab" any more (each one's
+// terms bar automated reading, GSA Auctions has no keyword search link), and
+// the manifest drops the offscreen permission. A new "fetch" site would need
+// it back; tests/unit/13-store-policy.js fails if one appears.
 // Each site's search runs one of three ways (adapter search.mode, see registry.js):
 //   fetch:   download the results page with no cookies (signed out, no tab) and
 //            read it in the offscreen parser page;
@@ -469,6 +473,16 @@ async function fireBid(alarmId) {
   const { bids = {} } = await local.get("bids");
   const b = bids[alarmId];
   if (!b) return;
+  // Checked again when it fires: a bid scheduled under an older version (or
+  // before a site was turned off) doesn't run where it's no longer allowed.
+  const kind = b.kind || (b.leadSec ? "snipe" : "at");
+  if (!GHSites.canBid(GHSites.forUrl(b.url), kind, await getSettings())) {
+    delete bids[alarmId];
+    await local.set({ bids });
+    const message = `Cancelled: GavelHawk no longer places this kind of bid on that site (its terms, or it's off in Settings). Nothing was clicked: ${b.title || b.url}`;
+    await local.set({ lastBidResult: { title: "Bid cancelled", message, url: b.url, at: Date.now(), detail: { kind, cancelled: true } } });
+    return notify("Bid cancelled", message, b.url);
+  }
   if (b.leadSec) {
     if (b.armed || snipes.has(alarmId)) return;   // already armed
     // Stays listed (and cancellable) until it finishes.

@@ -173,10 +173,10 @@ $("f").onsubmit = async (e) => {
 $("dash").onclick = () => chrome.runtime.openOptionsPage();
 const dashUrl = (hash) => chrome.runtime.getURL("src/dashboard/dashboard.html") + hash;
 $("xsearch").onclick = () => chrome.tabs.create({ url: dashUrl("#search") });
-// Tell new users that only GovDeals is on at first, and where to add more.
+// Tell new users how many sites are on at first, and where to add more.
 async function showSitesHint() {
   const { settings } = await chrome.storage.local.get("settings");
-  const on = Array.isArray(settings?.enabledSites) && settings.enabledSites.length ? settings.enabledSites : ["govdeals"];
+  const on = Array.isArray(settings?.enabledSites) && settings.enabledSites.length ? settings.enabledSites : ["gsaauctions", "publicsurplus", "bidspotter"];
   const total = GHSites.all().length, el = $("sitesHint");
   el.textContent = "";
   el.append(`Searching ${on.length} of ${total} sites. `);
