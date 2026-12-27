@@ -8,6 +8,17 @@ A Chrome MV3 extension for GovDeals (govdeals.com): watchlist dashboard, true co
 
 Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not affiliated with GovDeals or Liquidity Services.
 
+## Update 2026-12-27: works with any AI agent (PR open, not merged)
+
+- GavelHawk now has a command line, a local HTTP API and an MCP server, so Claude, Grok, ChatGPT, Gemini, local
+  models and scripts can use it. One tool list in every model's format (OpenAI, Anthropic, Gemini, MCP).
+- Agents read and manage GavelHawk's own data on every site (saved lots, notes, true cost, budget, past closes,
+  pickups). Only on GSA Auctions can an agent refresh lots, run practice bids or ask for a bid, because the other
+  sites' terms ban bots. An agent can never bid by itself: it asks, and the owner presses Confirm.
+- Everything is off until the owner turns it on; the bridge runs on the owner's own computer, with a token.
+- Honest limits: tested in Node with the real background code and a fake Chrome; not yet run in Chrome or with a
+  live model. Message: "Let your AI agent watch your auctions, and keep the final say on every bid."
+
 ## Update 2026-12-27: store build follows each site's terms
 
 - GavelHawk now does on each site only what that site's terms allow. Full features (background alerts, timed and

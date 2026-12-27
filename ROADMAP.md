@@ -242,6 +242,17 @@ eBay, LiveAuctioneers and Municibid terms bar automated access, so they stay ope
   every user, the link would go in `DEFAULT_SETTINGS.ushipLink`.
 - [ ] **M10.7** Owner: load the three PRs in Chrome and try each tool once (see HANDOFF).
 
+### M11: Agent API (2026-12-27, owner: "Make this agent ready and compatible with any cloud model by building cli or API for agents to use")
+Branch `feat/agent-api`, PR open, not merged. docs/AGENTS.md.
+- [x] M11.1 One tool list (`src/core/agent.js`, 22 tools) in OpenAI, Anthropic, Gemini, MCP and raw shapes; any model's tool-call shape accepted.
+- [x] M11.2 Per-site rule: live tools (refresh, check now, practice runs, bid requests) only where `capabilities.agent` + `alerts` (GSA Auctions); every other site GavelHawk's saved data only; agents can't add lots from those sites.
+- [x] M11.3 Bid requests (`agentRequests`) confirmed in the dashboard only (Scheduled bids); off by default (`agent.bids`); expire after 24 h.
+- [x] M11.4 Agent switches in `chrome.storage.local.agent`, not settings (not in backups, not agent-editable).
+- [x] M11.5 Local bridge (`bridge/gavelhawk-bridge.mjs`, port 8797, token), CLI (`bridge/gavelhawk.mjs`), MCP server (`bridge/mcp.mjs`), worker API (`self.gavelHawkAgent`).
+- [x] M11.6 Tests: tests/unit/14-agent.js (16 tests), tests/lib/bg-harness.js runs the real worker in Node.
+- [ ] M11.7 Owner: load the build, turn on Settings > Agents, run the bridge, `node bridge/gavelhawk.mjs status`, try one agent (Claude Code with the MCP server).
+- [ ] M11.8 Not yet tried in Chrome, headless Chromium, on a Pi or with a live model.
+
 ### M7: Release readiness (owner decides if and when)
 - [ ] Rename descriptions from "GovDeals" to "auctions" (manifest, README, popup).
 - [ ] Onboarding page: pick sites, set ZIP/radius/tax.

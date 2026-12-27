@@ -36,6 +36,13 @@ ShopGoodwill was removed: its Terms of Use ban any browser extension it hasn't a
 | **Private notes** | A note box on every listing; notes also show as badges on search results. |
 | **Timed bids** | Pick 10 to 2 seconds before close (or a set time); GavelHawk reads the exact closing time, opens the listing and places the bid, following any auto-extension. |
 
+## AI agents (Claude, Grok, ChatGPT, Gemini, scripts)
+
+GavelHawk has a command line, a local HTTP API and an MCP server, so any AI model or script can use it:
+`node bridge/gavelhawk-bridge.mjs`, then turn on Settings > Agents. Agents get GavelHawk's own saved data on
+every site, live tools on GSA Auctions only, and can never bid by themselves: they ask, you confirm.
+See [docs/AGENTS.md](docs/AGENTS.md).
+
 ## Affiliate disclosure
 
 If a uShip tracking link is set in Settings, the "Get a shipping quote (uShip)" button on listings and pickups, and the "Sponsored" uShip line at the top of the dashboard and in the popup, are affiliate links: the GavelHawk developer may earn a commission when you book a shipment through it. Each opens only when you click it, is marked as an affiliate link, can be hidden in Settings, and never shows on Municibid or LiveAuctioneers listings.

@@ -5,7 +5,7 @@ set -u
 cd "$(dirname "$0")/.."
 fail=0
 echo "== 1. syntax"
-for f in $(git ls-files '*.js') $(git ls-files --others --exclude-standard '*.js'); do
+for f in $(git ls-files '*.js' '*.mjs') $(git ls-files --others --exclude-standard '*.js' '*.mjs'); do
   node --check "$f" >/dev/null 2>&1 || { echo "  syntax error: $f"; node --check "$f"; fail=1; }
 done
 echo "== 2. unit tests"
