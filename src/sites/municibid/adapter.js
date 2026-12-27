@@ -7,6 +7,7 @@
 GHGeneric.site({
   id: "municibid", name: "Municibid",
   bidTerms: "Track only. Municibid's Terms of Use ban automated access.",
+  termsNote: "Pages you open only: its Terms of Use ban automated and non-browser access.",
   host: /(^|\.)municibid\.com$/i,
   listing: /\/listing\/(?:details\/)?(\d+)/i,
   // Search: its Terms of Use bar automated access and access other than a standard browser,

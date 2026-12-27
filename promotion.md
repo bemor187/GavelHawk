@@ -1,12 +1,21 @@
 # promotion.md — GavelHawk
 
-Last reviewed: 2026-12-21 (America/New_York).
+Last reviewed: 2026-12-27 (America/New_York).
 
 ## What it is
 
 A Chrome MV3 extension for GovDeals (govdeals.com): watchlist dashboard, true cost (bid + buyer's premium + sales tax), distance to pickup, saved-search alerts, outbid / ending-soon alerts, distance and pickup-only filters, private notes, and timed bids. Plain JS, no build step. Repo: https://github.com/bemor187/GavelHawk
 
 Dev-mode install (Load unpacked). Not on the Chrome Web Store. MIT license. Not affiliated with GovDeals or Liquidity Services.
+
+## Update 2026-12-27: store build follows each site's terms
+
+- GavelHawk now does on each site only what that site's terms allow. Full features (background alerts, timed and
+  seconds-before-close bids) on GSA Auctions; Bid now on BidSpotter and Public Surplus; on GovDeals, AllSurplus, HiBid,
+  Proxibid, Municibid, LiveAuctioneers and eBay it helps on pages you open yourself. ShopGoodwill was removed.
+- Honest limits: cross-site search now opens each site's results in tabs rather than one merged list, and new-match
+  alerts work on GSA Auctions only. Not yet submitted to the Chrome Web Store.
+- Message for promotion: "Built to play by each auction site's rules." Don't promise sniping on GovDeals any more.
 
 ## Current status
 

@@ -1,6 +1,6 @@
 # GavelHawk privacy policy
 
-Last updated: December 23, 2026
+Last updated: December 27, 2026
 
 GavelHawk is a Chrome extension that helps you track and bid on online auctions. This policy says what it
 does with your information. In short: everything stays in your browser, and nothing is sent to the
@@ -25,9 +25,11 @@ You can export it (CSV or JSON) from Dashboard > Settings at any time.
 
 GavelHawk has no server, no analytics, no ads network and no tracking. The only network requests it makes are:
 
-- **Auction sites you turned on.** To check prices, alerts and searches, GavelHawk loads those sites' public
-  pages, the same pages you would open yourself, either in the background or in a tab it closes again.
-  Bids are placed on the auction site in your own signed-in browser, only after you confirm them.
+- **Auction sites you turned on.** On most sites GavelHawk only reads the pages you open yourself, and
+  "Search all sites" opens each site's results in a normal tab for you to look at. Only on GSA Auctions, whose
+  terms allow it, does GavelHawk check your watched lots and saved searches on a schedule, by opening the
+  page in a tab it closes again. Bids are placed on the auction site in your own signed-in browser, only after
+  you confirm them, and only on sites whose terms allow it (GSA Auctions, BidSpotter, Public Surplus).
 - **Zippopotam.us** (api.zippopotam.us), a free ZIP-code lookup, to turn ZIP codes and town names into map
   points for the distance filter. It receives a ZIP code or a town and state, never your name or anything else.
   Its own privacy terms apply.
@@ -49,9 +51,8 @@ GavelHawk has no server, no analytics, no ads network and no tracking. The only 
   and place bids you confirm.
 - **api.zippopotam.us**: for the distance lookups above.
 - **storage**: to keep your data on your computer.
-- **alarms**: to check your watched lots and saved searches on a schedule and to time bids.
+- **alarms**: to check watched lots and saved searches on GSA Auctions on a schedule, and to time bids there.
 - **notifications**: for outbid, ending-soon, new-match, won and lost alerts.
-- **offscreen**: to read search-results pages in the background without opening a tab.
 
 ## Children
 

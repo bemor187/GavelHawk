@@ -2,6 +2,22 @@
 
 **Standing rule for every agent:** After each work session, add detailed updates (what changed, what works, what's next, honest limits) to `promotion.md` for the promotion team. Then re-add this exact note to the top of this handoff file whenever you rewrite it.
 
+## Store compliance 2026-12-27 (Claude, branch `feat/store-compliance`, PR open, not merged)
+Owner asked for a release build for the Chrome Web Store that follows each auction site's terms. Terms re-read 2026-12-27
+(docs/bidding-terms.md, top table). Backup of main e190b5b: branch `backup/pre-compliance-2026-12-27` (tag push refused here).
+- **GSA Auctions** keeps everything (background checks, alerts, now/at/snipe bids, off until ticked).
+- **BidSpotter, Public Surplus**: Bid now only (off until ticked); background checks off; search opens a visible tab.
+- **GovDeals, AllSurplus**: no bidding, snipes, account import or MAIN-world page hook (pagehook.js deleted); background
+  checks off; visible search; start off for new installs (Liquidity Services agreement sec 2 + Appendix D Listing Data).
+- **HiBid, Proxibid**: background checks off, visible search. eBay/LiveAuctioneers/Municibid unchanged (already page-only).
+- **ShopGoodwill** removed (terms name unauthorized browser extensions).
+- Kit default `alerts` is now false; `termsNote` per site shows in Settings. Manifest 0.3.0, `offscreen` permission dropped,
+  description 123 chars. New installs start with gsaauctions, publicsurplus, bidspotter; updates keep the owner's sites.
+- fireBid re-checks canBid when a bid fires, so an old GovDeals snipe is cancelled with a notice instead of running.
+- Saving a cross-site search is refused when none of its sites allow background checks.
+- Verified: 98 unit tests (tests/unit/13-store-policy.js new), gen-manifest check, pack.sh (39 files). Not verified: load.py
+  (Playwright not installed), the build loaded in Chrome.
+
 ## Practice report 2026-12-22 (Claude, branch `feat/bid-practice-report`, PR open, not merged)
 PR #2 and PR #3 were merged on the owner's word ("Merge PR 2 and 3"): main 35ac5d7, 70 local tests (GitHub Actions off until Jan 1).
 Owner then said "Continue with bidding". Added M9.8: practice runs name the bid parts found or list the page's bid-like

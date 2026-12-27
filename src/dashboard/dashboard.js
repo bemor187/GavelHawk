@@ -501,7 +501,7 @@ $("noteList").addEventListener("click", async (e) => {
 });
 
 // ---------- settings: your auction sites (M8) ----------
-const MODE_NOTE = { fetch: "searched in the background", tab: "searched in a hidden tab", visible: "you look: opens a normal tab (terms bar automated reading)" };
+const MODE_NOTE = { fetch: "searched in the background", tab: "searched in a hidden tab", visible: "Search opens the site in a tab you look at (its terms bar automated reading)" };
 function siteNote(site) {
   const m = GHSites.searchMode(site);
   const search = m ? MODE_NOTE[m] : "no keyword search link: opens the site's search page";
@@ -509,7 +509,7 @@ function siteNote(site) {
   const bid = !kinds.length ? "bid on the site" : site.capabilities.bid === true ? "bidding from GavelHawk"
     : `bidding from GavelHawk once on in Bidding (${kinds.map((k) => KIND_NAME[k]).join(", ")})`;
   const alerts = site.capabilities?.alerts ? "" : " · no background checks";
-  return `${search} · ${bid}${alerts}`;
+  return `${search} · ${bid}${alerts}${site.termsNote ? ". " + site.termsNote : ""}`;
 }
 async function renderSiteList() {
   const s = await getSettings();
@@ -647,7 +647,7 @@ async function renderXSites() {
     const tip = r?.error ? `Couldn't read it: ${r.error}` : X_TIP[mode || "none"];
     return `<label class="xsite" title="${esc(tip)}"><input type="checkbox" data-xsite="${esc(site.id)}" ${chosen.has(site.id) ? "checked" : ""}>${esc(site.name)} <span class="st ${cls}">${esc(st)}</span>${link}</label>`;
   }).join("") : `<span class="hint">No sites turned on yet. Tap <b>+ Add</b> on a site below, or pick yours in <a href="#settings">Settings</a>.</span>`;
-  // Sites that are off: one tap turns each on, so a new user isn't stuck with GovDeals only.
+  // Sites that are off: one tap turns each on, so a new user isn't stuck with the first few.
   const off = GHSites.all().filter((x) => !s.enabledSites.includes(x.id)).sort((a, b) => a.name.localeCompare(b.name));
   $("xOff").hidden = !off.length;
   $("xOff").innerHTML = off.length ? `<span class="hint">Not searched (off):</span>` + off.map((site) =>
@@ -655,7 +655,7 @@ async function renderXSites() {
   const nudge = $("xNudge");
   nudge.hidden = sites.length > 1;
   nudge.innerHTML = sites.length === 1
-    ? `You're only searching <b>${esc(sites[0].name)}</b>. GavelHawk starts with GovDeals on; tap <b>+ Add</b> on the sites below to search them too. No account is needed to search, only to bid.`
+    ? `You're only searching <b>${esc(sites[0].name)}</b>. Tap <b>+ Add</b> on the sites below to search them too. No account is needed to search, only to bid.`
     : sites.length === 0 ? `No sites are on. Tap <b>+ Add</b> on the sites below to search them.` : "";
   const sel = $("xSite"), cur = sel.value;
   sel.innerHTML = `<option value="">All</option>` + sites.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
@@ -741,6 +741,10 @@ $("xTabs").onclick = async () => {
 $("xSave").onclick = async () => {
   const q = $("xQ").value.trim();
   if (!q) return toast("Type something to search for first.", true);
+  // Store build: a saved search only alerts on sites whose terms allow background checks.
+  const s = await getSettings();
+  if (!GHXSearch.plan(GHSites.all(), q, s.enabledSites, { siteIds: xChosen, background: true }).some((st) => st.mode))
+    return toast("None of these sites allow background checks in their terms, so a saved search can't alert you here. On GSA Auctions, open its search page and press Save this search in the GavelHawk bar.", true);
   const { sort, ...filters } = readXFilters();
   await send({ type: "saveSearch", search: { kind: "cross", name: q, q, siteIds: xChosen, filters: { ...filters, sort } } });
   toast(`Saved "${q}". You'll get a notification when new lots show up.`);

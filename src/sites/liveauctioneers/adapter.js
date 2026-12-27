@@ -3,6 +3,7 @@
 GHGeneric.site({
   id: "liveauctioneers", name: "LiveAuctioneers",
   bidTerms: "Track only. LiveAuctioneers' terms (section 8.3) ban robots and automated access for any purpose.",
+  termsNote: "Pages you open only: its terms (8.3) ban robots and automated access.",
   host: /(^|\.)liveauctioneers\.com$/i,
   listing: /\/item\/(\d+)/i,
   // Search: its Terms (8.3) bar robots, scrapers and other automated access, so only in a tab

@@ -10,7 +10,7 @@ module.exports = ({ test, assert, loadScripts, read, FIX }) => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // Terms read 2026-12-21: these ban bots or automated access, so they stay track only.
-  const BANNED = ["allsurplus", "hibid", "proxibid", "shopgoodwill", "ebay", "liveauctioneers", "municibid"];
+  const BANNED = ["allsurplus", "hibid", "proxibid", "ebay", "liveauctioneers", "municibid"];
   const LOT = {
     govdeals: "https://www.govdeals.com/en/asset/4321/1001",
     gsaauctions: "https://www.gsaauctions.gov/auctions/preview/385400",
@@ -21,7 +21,7 @@ module.exports = ({ test, assert, loadScripts, read, FIX }) => {
   test("bid kinds per site follow each site's terms", () => {
     const { GHSites } = loadScripts(ALL);
     const kinds = (id) => GHSites.bidKinds(id).join(",");
-    assert.equal(kinds("govdeals"), "now,at,snipe");
+    assert.equal(kinds("govdeals"), "", "store build: Liquidity Services agreement bans robots");
     assert.equal(kinds("gsaauctions"), "now,at,snipe");
     assert.equal(kinds("bidspotter"), "now", "BidSpotter bans sniping");
     assert.equal(kinds("publicsurplus"), "now", "Public Surplus bans robots that monitor pages");
@@ -30,7 +30,7 @@ module.exports = ({ test, assert, loadScripts, read, FIX }) => {
       const s = GHSites.byId(id);
       assert.equal(s.capabilities.bid, false, id);
       assert.equal(s.findBidControls().input, null, id);
-      assert.ok(/track only/i.test(s.bidTerms || ""), id + " says why it's track only");
+      assert.ok(/track only|bid on the site/i.test(s.bidTerms || ""), id + " says why it's track only");
     }
   });
 
@@ -48,8 +48,8 @@ module.exports = ({ test, assert, loadScripts, read, FIX }) => {
     assert.equal(GHSites.canBid(LOT.bidspotter, "at", on), false);
     assert.equal(GHSites.canBid(LOT.publicsurplus, "at", on), false);
     assert.equal(GHSites.canBid("https://hibid.com/lot/288264275/x", "now", on), false, "a switch can't open a banned site");
-    // GovDeals was checked live before M9 and needs no switch.
-    for (const k of ["now", "at", "snipe"]) assert.equal(GHSites.canBid(LOT.govdeals, k, off), true, k);
+    // Store build: GovDeals takes no bids from GavelHawk, even with a switch.
+    for (const k of ["now", "at", "snipe"]) assert.equal(GHSites.canBid(LOT.govdeals, k, { bidSites: ["govdeals"] }), false, k);
     assert.equal(GHSites.canBid("https://example.com/x", "now", on), false);
     assert.equal(GHSites.canBid(LOT.govdeals, "later", on), false, "unknown kind");
   });

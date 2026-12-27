@@ -1,13 +1,12 @@
 {
   "manifest_version": 3,
   "name": "GavelHawk",
-  "version": "0.2.0",
-  "description": "Track surplus and government auctions on 11 sites in one dashboard: true cost, distance, alerts, budgets and timed bids.",
+  "version": "0.3.0",
+  "description": "Track government and surplus auctions on 10 sites: true cost, distance, budgets, and bidding where each site's terms allow.",
   "permissions": [
     "alarms",
     "storage",
-    "notifications",
-    "offscreen"
+    "notifications"
   ],
   "host_permissions": [
     "https://*.allsurplus.com/*",
@@ -24,7 +23,6 @@
     "https://*.municibid.com/*",
     "https://*.proxibid.com/*",
     "https://*.publicsurplus.com/*",
-    "https://*.shopgoodwill.com/*",
     "https://api.zippopotam.us/*"
   ],
   "background": {
@@ -97,16 +95,6 @@
         "src/content/content.css"
       ],
       "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://www.govdeals.com/*"
-      ],
-      "js": [
-        "src/sites/govdeals/pagehook.js"
-      ],
-      "run_at": "document_start",
-      "world": "MAIN"
     },
     {
       "matches": [
@@ -213,22 +201,6 @@
         "src/sites/registry.js",
         "src/sites/generic.js",
         "src/sites/publicsurplus/adapter.js",
-        "src/content/content.js"
-      ],
-      "css": [
-        "src/content/content.css"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://*.shopgoodwill.com/*"
-      ],
-      "js": [
-        "src/shared/cost.js",
-        "src/sites/registry.js",
-        "src/sites/generic.js",
-        "src/sites/shopgoodwill/adapter.js",
         "src/content/content.js"
       ],
       "css": [

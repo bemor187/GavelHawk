@@ -1,30 +1,31 @@
 # 🦅 GavelHawk
 
-A Chrome extension that cuts the time you spend on online auctions: [GovDeals](https://www.govdeals.com) plus 10 more sites. It bids on GovDeals, and (once you turn them on) on GSA Auctions, BidSpotter and Public Surplus; the other sites are track only because their terms ban bots.
+A Chrome extension that cuts the time you spend on online auctions, on 10 government and surplus auction sites. It follows each site's own terms: it bids on GSA Auctions (now, set time, seconds before close) and, once you turn them on, on BidSpotter and Public Surplus (Bid now only). On the other sites it only helps on pages you open yourself, because their terms ban bots and automated access.
 
-## Supported sites
+## Supported sites (store build, terms re-read 2026-12-27)
 
-| Site | Watch, notes, true cost, distance | Background alerts | Bidding from GavelHawk | How far it's checked |
+| Site | On pages you open (watch, notes, true cost, distance) | Background checks and alerts | Bidding from GavelHawk | Why |
 |---|---|---|---|---|
-| GovDeals | ✅ | ✅ | ✅ Now, set time, seconds before close | Live (2026-11-20; re-read 2026-12-16) |
-| GSA Auctions | ✅ | ✅ | Off until you turn it on: Now, set time, seconds before close | Live read 2026-12-16 (listing + results; GSA charges no premium). Bid box not seen signed in |
-| BidSpotter | ✅ | ✅ | Off until you turn it on: Now only (its terms ban sniping) | Live read 2026-12-16; bid box read 2026-12-21 (signed out) |
-| Public Surplus | ✅ | ✅ | Off until you turn it on: Now only (its terms ban robots that monitor pages) | Live read 2026-12-16; bid box read 2026-12-21 (signed out); review page not seen |
-| AllSurplus | ✅ | ✅ | — terms ban robots | Live read 2026-12-16 (listing + results) |
-| Municibid | ✅ | ✅ | — terms ban automated access | Live read 2026-12-16 (listing + results) |
-| HiBid | ✅ | ✅ | — terms ban automated means | Live read 2026-12-16 (listing + results) |
-| Proxibid | ✅ | ✅ | — terms ban bots | Live read 2026-12-16 (lot + cards; cards show no end time; a lot's time is the sale start) |
-| LiveAuctioneers | ✅ | ✅ | — terms ban automated access | Live read 2026-12-16 (listing + results; time is the live sale start) |
-| ShopGoodwill | ✅ | ✅ | — terms ban browser extensions it hasn't authorized | Live read 2026-12-16 (listing + results) |
-| eBay | ✅ (pages you open) | Off: eBay's terms bar automated access | — | Live read 2026-12-16 (listing + results) |
+| GSA Auctions | ✅ | ✅ | Off until you turn it on: Now, set time, seconds before close | Terms have no clause against bidding tools (read 2026-12-21) |
+| BidSpotter | ✅ | — | Off until you turn it on: Now only | Bidder Terms ban sniping (3.4.1) and systematic downloading or spidering (3.3.6) |
+| Public Surplus | ✅ | — | Off until you turn it on: Now only | Buyer Agreement 1.5(v) bans robots that monitor or copy its pages |
+| GovDeals | ✅ (starts off) | — | — bid on the site | Liquidity Services User Agreement bans robots (sec 2) and storing listing data (App. D sec 3) |
+| AllSurplus | ✅ (starts off) | — | — bid on the site | Same agreement as GovDeals |
+| HiBid | ✅ | — | — | Terms of Use sec 7 ban scraping and automated means |
+| Proxibid | ✅ | — | — | User agreement bans bots without consent |
+| Municibid | ✅ | — | — | Terms ban automated and non-browser access |
+| LiveAuctioneers | ✅ | — | — | Terms 8.3 ban automated access |
+| eBay | ✅ | — | — | User Agreement bans robots and automated access |
 
-"Track only" sites never get a bid click. GSA Auctions, BidSpotter and Public Surplus have a bid flow built from their signed-out pages and tested on fake pages only, so GavelHawk won't bid there until you tick the site in Dashboard > Settings > Bidding. Do a practice run and one small real bid you pick before you count on it. Why each site gets what it gets: [docs/bidding-terms.md](docs/bidding-terms.md). On sites other than GovDeals, fields the page doesn't show clearly stay blank rather than guessed. If a site reads wrong, its exact selectors go in `src/sites/<site>/adapter.js`.
+ShopGoodwill was removed: its Terms of Use ban any browser extension it hasn't authorized. The build before these changes is kept on branch `backup/pre-compliance-2026-12-27`.
+
+"Search all sites" opens each site's own results in a tab you look at; GavelHawk doesn't read sites in the background except GSA Auctions. GSA Auctions, BidSpotter and Public Surplus have a bid flow built from their signed-out pages and tested on fake pages only, so GavelHawk won't bid there until you tick the site in Dashboard > Settings > Bidding. Do a practice run and one small real bid you pick before you count on it. Details: [docs/bidding-terms.md](docs/bidding-terms.md). This is a reading of public terms, not legal advice.
 
 | Feature | What it does |
 |---|---|
 | **Auctions dashboard** | Every auction you watch, bid on, win or lose in one table: search by keyword, show/hide filters (site, status, category, tag, price, dates, distance), saved views, win-rate stats, CSV/JSON export. |
-| **Status tracking** | Watching → bidding → winning/outbid → won/lost, updated in the background, with a dated history. Bids you place by hand are recorded too. |
-| **New-match alerts** | Checks your saved searches in the background and notifies you when new lots appear. The Saved searches tab lists the newest matches; mute any search on its own. |
+| **Status tracking** | Watching → bidding → winning/outbid → won/lost, with a dated history. Updated in the background on GSA Auctions; on other sites, when you open the lot. Bids you place by hand are recorded too. |
+| **New-match alerts** | GSA Auctions: checks your saved searches in the background and notifies you when new lots appear. The Saved searches tab lists the newest matches; mute any search on its own. |
 | **True cost** | Bid + buyer's premium + sales tax, plus pickup gas once you set a gas price. Shown on listings, results, the dashboard, and under every bid box for the amount you type. |
 | **Budget cap** | Set the most you want riding on open bids across every site; GavelHawk shows the running total and warns before a bid takes you over. |
 | **Past closes** | Saves what lots went for when they closed and shows similar past closes on each listing, so you know a fair max bid. |
@@ -71,13 +72,13 @@ Distances are estimated from ZIP codes (straight line × 1.2) using the free [Zi
 
 GovDeals is a JavaScript app, so GavelHawk reads the rendered page. By default it finds values by their labels ("Current Bid", "Auction Close", "Location"). If GovDeals changes its layout, set exact CSS selectors in [`src/sites/govdeals/adapter.js`](src/sites/govdeals/adapter.js); it's the only file that knows about the page layout.
 
-Background checks open the listing or search in an inactive tab for a few seconds, read it, and close it.
+Background checks (GSA Auctions only) open the listing or search in an inactive tab for a few seconds, read it, and close it.
 
 ## Bidding: read this
 
 - Every bid asks you to confirm in GavelHawk first (the button changes to "Confirm $X bid"); GavelHawk then also presses the site's own confirm step.
 - **Bid now** (dashboard, Bids tab): opens the lot in a tab and places one bid right away. On Public Surplus, the Submit button loads a review page; GavelHawk presses its confirm only if that page shows the amount you typed, within 90 seconds.
-- **Set time / seconds before close**: GovDeals and GSA Auctions only. BidSpotter's terms ban sniping and Public Surplus's terms ban robots that watch its pages.
+- **Set time / seconds before close**: GSA Auctions only. BidSpotter's terms ban sniping and Public Surplus's terms ban robots that watch its pages.
 - After a bid, GavelHawk reads what the page says. If the page doesn't say the bid went in, the result says "check the tab".
 
 ## Timed bids: read this
@@ -85,9 +86,8 @@ Background checks open the listing or search in an inactive tab for a few second
 - Chrome must be running and you must be logged in to the site when the bid fires.
 - Open the popup on a listing: it loads the closing time (to the second) and you pick how many seconds before close to bid.
 - About 75 seconds before close GavelHawk opens the listing in a tab. Leave that tab open. A few seconds early it types the amount and clicks Bid Now; at your chosen second it clicks Accept Bid.
-- Timing uses GovDeals' server clock, so a wrong PC clock doesn't matter. If the auction auto-extends, the bid moves with it.
 - Test it once on a low-stakes item before trusting it.
-- GovDeals already offers proxy (max) bidding. The Liquidity Services User Agreement that covers GovDeals says no user may use robots or similar means to access the site (section 2). Read it; you're responsible for your account.
+- GovDeals and AllSurplus take no bids from GavelHawk: the Liquidity Services User Agreement bans robots (section 2). Use the site's own proxy (max) bid.
 - GSA Auctions extends a lot when bids come in late, so a seconds-before-close bid may start an extension rather than end the auction.
 
 ## Project layout

@@ -1,4 +1,34 @@
-# Bidding from GavelHawk: what each site's terms allow (M9)
+# What GavelHawk does on each site, and why (store build)
+
+Terms re-read 2026-12-27 (America/New_York) for the Chrome Web Store build. Short excerpts only; read the full
+terms on each site. This is a reading of public terms, not legal advice. You're responsible for your own accounts.
+The build before these changes (GovDeals snipes, background checks on every site, ShopGoodwill) is kept on branch
+`backup/pre-compliance-2026-12-27`.
+
+| Site | What GavelHawk does | Terms (where read) |
+|---|---|---|
+| GSA Auctions | Everything: background checks, alerts, bid now, set time, seconds before close (bidding off until you tick it) | gsaauctions.gov/auctions/terms-conditions has no clause on robots, scripts, software or sniping (read 2026-12-21 in a browser; on 2026-12-27 the page only loads with JavaScript, so it wasn't re-read) |
+| BidSpotter | Pages you open; Bid now you start (off until you tick it). No background checks, no timed bids | Bidder Terms (last updated June 24, 2024): 3.4.1 sniping "whether manual or automated, is strictly prohibited"; 3.3.6 no building a database by "systematically and/or regularly downloading ... by spidering or otherwise" |
+| Public Surplus | Pages you open; Bid now you start (off until you tick it). No background checks, no background search | Buyer Agreement 1.5(v): no "robot, spider, other automatic device, or manual process to monitor or copy our web pages" without written permission (undated; read 2026-12-27) |
+| GovDeals | Starts off. When on: pages you open only. No bidding, no timed bids, no account-page import, no page hook | Liquidity Services User Agreement (effective April 1, 2021; covers AllSurplus, GovDeals, Liquidation.com): sec 2 no "spiders, crawlers, robots or any other similar means to access our Site"; Appendix D sec 3 no "record, store, duplicate, reproduce ... any Listing Data" |
+| AllSurplus | Same as GovDeals | Same agreement |
+| HiBid | Pages you open only | Terms of Use (updated November 22, 2022) sec 7: no web scraping; no "robot, spider, scraper ... or any other automated means to access our Sites" |
+| Proxibid | Pages you open only | Unified User Agreement (December 2024) 10(h) bans spiders, bots or similar devices unless Proxibid consents (read 2026-12-21; the current text wasn't found on 2026-12-27) |
+| Municibid | Pages you open only | Terms of Use sec c: no access "other than through a standard web browser", no "automated means", no scraping (undated PDF; read 2026-12-27) |
+| LiveAuctioneers | Pages you open only | Terms 8.3 ban robots and automated access for any purpose (read 2026-12-16; not re-read) |
+| eBay | Pages you open only | User Agreement bans robots and automated access (read in M5; not re-read) |
+| ShopGoodwill | Removed from the build | Terms of Use (updated January 22, 2025): no "robot, spider, crawler, scraper, script, browser extension ... or interface not authorized by us" |
+
+"Pages you open only" means: the GavelHawk panel, true cost and distance on a page you opened yourself, Watch and
+notes you add by hand, and a Search button that opens the site's own results in a tab you look at. GavelHawk opens
+no hidden tabs, fetches nothing, and runs no timer on those sites.
+
+The pending question for GovDeals and AllSurplus is Appendix D: Watch saves a lot's title, price and closing time
+in your browser. That is why both start off. Turn them on only if you're comfortable with that reading.
+
+---
+
+## Earlier reading: bidding from GavelHawk (M9, before the store build)
 
 Read 2026-12-21 (America/New_York) unless noted. Quotes are short excerpts; read the full terms on each site. This is a reading of public terms, not legal advice. You're responsible for your own accounts.
 
@@ -26,9 +56,9 @@ Read 2026-12-21 (America/New_York) unless noted. Quotes are short excerpts; read
 
 Do this once per site, signed in to that site in Chrome. A practice run clicks nothing.
 
-1. Dashboard > Settings > Bidding: tick the site (GovDeals needs no tick).
+1. Dashboard > Settings > Bidding: tick the site.
 2. Bids tab: paste a lot's URL, any amount, tick **Practice run**, pick the kind of bid, press **Schedule** twice (the second press confirms).
-   - GSA Auctions, GovDeals: try **Now** and **Seconds before close** (pick a lot closing in the next hour or two).
+   - GSA Auctions: try **Now** and **Seconds before close** (pick a lot closing in the next hour or two).
    - BidSpotter, Public Surplus: **Now** only.
 3. Read **Last bid or practice run** in the Bids tab:
    - "Dry run OK" with an amount box and bid button named: the parts are found.

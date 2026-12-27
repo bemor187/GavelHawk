@@ -1,13 +1,16 @@
-// HiBid, including auctioneer sites at <name>.hibid.com. Track only.
+// HiBid, including auctioneer sites at <name>.hibid.com. Pages you open only
+// (store build, 2026-12-27): its Terms of Use ban robots and automated access.
 // URLs verified from live search results (2026-12-15): /lot/<id>/<slug>.
 // HiBid is a JavaScript app: reads the rendered page by labels and JSON-LD.
 GHGeneric.site({
   id: "hibid", name: "HiBid",
-  bidTerms: "Track only. HiBid's Terms of Use (updated November 22, 2022) ban any robot or other automated means to access the site.",
+  bidTerms: "Bid on the site. HiBid's Terms of Use (updated November 22, 2022, section 7) ban scraping and any robot or other automated means to access the site.",
+  termsNote: "Pages you open only: no background checks, no hidden tabs, Search opens the site in a tab you look at.",
   host: /(^|\.)hibid\.com$/i,
   listing: /\/lot\/(\d+)/i,
-  // Search: results are in the page HTML (checked 2026-12-16), robots.txt allows /lots.
-  search: { url: "https://hibid.com/lots?q={q}", mode: "fetch" },
+  // Search: terms bar automated access, so only in a tab you can see, when you press Search.
+  search: { url: "https://hibid.com/lots?q={q}", mode: "visible" },
+  capabilities: { alerts: false },
   sel: {
     // checked live 2026-12-16
     price: ".lot-high-bid",                           // "High Bid: 0.00 USD"
