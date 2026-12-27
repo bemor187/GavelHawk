@@ -31,7 +31,7 @@ GHGeneric.site({
     button: "[role=dialog] button[type=submit], .usa-modal button[type=submit], .usa-modal .usa-button:not(.usa-button--outline)",
     confirmRequired: false
   },
-  capabilities: { alerts: true, bid: "unverified", at: true, snipe: true },
+  capabilities: { alerts: true, bid: "unverified", at: true, snipe: true, agent: true },
   bidTerms: "Bid now, at a set time or seconds before close. GSA Auctions' Terms and Conditions (read 2026-12-21) say nothing against bidding tools. A late bid can extend the lot.",
   termsNote: "Full features: background checks, alerts and timed bids. Its terms (read 2026-12-21) have no clause against bidding tools.",
   verified: "live",

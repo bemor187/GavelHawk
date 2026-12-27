@@ -2,6 +2,21 @@
 
 **Standing rule for every agent:** After each work session, add detailed updates (what changed, what works, what's next, honest limits) to `promotion.md` for the promotion team. Then re-add this exact note to the top of this handoff file whenever you rewrite it.
 
+## Agent API 2026-12-27 (Claude, branch `feat/agent-api`, PR open, not merged)
+Owner: "Make this agent ready and compatible with any cloud model buy building cli or API for agents to use".
+Built on main 647169e (PR 15 merged). Channel decision kept: agents get no more on a site than a person, and no
+live access where terms ban bots; no rule-ignoring build.
+- `src/core/agent.js`: 22 tools, `authorize`/`dispatch` (the rule), `tools(format)`, `normalizeCall`. GSA adapter
+  `capabilities.agent: true`. Live tools: refresh_lot, check_now, practice_bid, propose_bid.
+- Background: `agentImpl`, `agentCall`, `self.gavelHawkAgent`, bridge WebSocket client (`agent-bridge` alarm),
+  `agentRequests` + `agentConfirm`/`agentDecline` (own pages only). scheduleBid/pickupPlan/setPickup/cancelBid/costAt
+  moved into functions, same behaviour.
+- Dashboard: Settings > Agents (three switches, bridge address + token, status), Scheduled bids > Bids an agent asked for.
+- `bridge/`: gavelhawk-bridge.mjs (HTTP+WS, ~/.gavelhawk/token), gavelhawk.mjs (CLI), mcp.mjs, lib.mjs. Not in pack.sh ZIP.
+- Verified: 115 unit tests (16 new, incl. real worker in Node via tests/lib/bg-harness.js, over a real WebSocket to
+  the real bridge, CLI and MCP on top). Not verified: Chrome, headless Chromium, a Pi, a live model; load.py (no Playwright).
+- Store listing doc and privacy tab need a line on agents before submitting (docs/privacy.md updated).
+
 ## Store compliance 2026-12-27 (Claude, branch `feat/store-compliance`, PR open, not merged)
 Owner asked for a release build for the Chrome Web Store that follows each auction site's terms. Terms re-read 2026-12-27
 (docs/bidding-terms.md, top table). Backup of main e190b5b: branch `backup/pre-compliance-2026-12-27` (tag push refused here).

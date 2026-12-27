@@ -107,6 +107,16 @@ Kit adapters are track only (`bid: false, snipe: false`) and their
 `GHSites.can(url, "bid")` before scheduling or clicking anything, and
 `GHSites.can(url, "alerts")` before opening a page in the background.
 
+### Agent access (M11)
+
+`capabilities.agent: true` lets AI agents and scripts use GavelHawk's *live* agent
+tools on the site (refresh a lot, check now, practice runs, bid requests the owner
+confirms; see `src/core/agent.js` and docs/AGENTS.md). The core also needs
+`capabilities.alerts`. Set it only where the site's terms allow bots and automated
+access: an agent driving a site is a bot. Every other site gets agent tools on
+GavelHawk's own saved data only. Today only GSA Auctions sets it
+(tests/unit/14-agent.js checks this).
+
 ### Bid flows in kit adapters (M9)
 
 A kit adapter can carry a bid flow (`bid:` in its config). It then registers as

@@ -129,6 +129,11 @@
         <thead><tr><th>Listing</th><th>Amount</th><th>Fires at</th><th></th></tr></thead>
         <tbody id="bidRows"></tbody>
       </table></div>
+      <div id="agentReqWrap" hidden>
+        <h3>Bids an agent asked for</h3>
+        <p class="hint">An AI agent or script asked for these bids on GSA Auctions. Nothing is bid unless you press Confirm. Requests expire after 24 hours or when their time passes.</p>
+        <div id="agentReqs" class="cards"></div>
+      </div>
       <h3>Last bid or practice run</h3>
       <div id="lastBid" class="card"><p class="hint">Nothing yet.</p></div>
     </section>
@@ -169,6 +174,19 @@
       <h3>Bidding</h3>
       <p class="hint">GavelHawk can bid on these sites, but their bid steps have only been read on signed-out pages and tried on fake pages. Turn one on to let GavelHawk bid there. Then do a practice run, and one small real bid you pick, before you count on it. Sites not listed here are track only: their terms ban bots and automated access.</p>
       <div id="bidSiteList" class="sitelist"></div>
+      <h3>Agents (AI models and scripts)</h3>
+      <p class="hint">Let Claude, Grok, ChatGPT, Gemini or your own scripts use GavelHawk through its command line, local API or MCP server (see docs/AGENTS.md in GavelHawk's repo). Agents can read and change GavelHawk's own data on every site: saved lots, notes, true cost, budget, past closes, pickups. Only on GSA Auctions can an agent refresh lots, run practice bids or ask for a bid, because the other sites' terms ban bots. An agent can never place a real bid by itself: it asks, and you confirm here. Everything here is off until you turn it on.</p>
+      <div class="sitelist" id="agentBox">
+        <label><input type="checkbox" id="agentApi"> <b>Let agents use GavelHawk</b><span class="meta">The agent API, for the bridge and for headless browsers.</span></label>
+        <label><input type="checkbox" id="agentBids"> <b>Let agents ask for bids on GSA Auctions</b><span class="meta">Practice runs, and bid requests that wait for your Confirm under Scheduled bids. GSA Auctions must also be ticked under Bidding.</span></label>
+        <label><input type="checkbox" id="agentBridge"> <b>Connect to the local bridge</b><span class="meta">Run <code>node bridge/gavelhawk-bridge.mjs</code> on this computer, then paste the token it prints. Status: <span id="agentBridgeState">off</span></span></label>
+      </div>
+      <form id="agentForm" class="grid">
+        <label>Bridge address <input id="agentBridgeUrl" placeholder="ws://127.0.0.1:8797/ext" title="ws:// to this computer only; use wss:// for anything else."></label>
+        <label>Bridge token <input id="agentToken" type="password" autocomplete="off" placeholder="from the bridge's first line"></label>
+        <div class="actions"><button>Save bridge</button> <span id="agentSaved" class="hint"></span></div>
+      </form>
+      <p class="hint" id="agentLogLine"></p>
       <h3>Cost and alerts</h3>
       <form id="settingsForm" class="grid">
         <label>Home ZIP <input name="homeZip" pattern="\d{5}" placeholder="5-digit ZIP" title="Where you pick up from. Leave blank and GavelHawk shows no miles."></label>
@@ -226,6 +244,7 @@
   <script src="../core/migrate.js"></script>
   <script src="../core/query.js"></script>
   <script src="../core/xsearch.js"></script>
+  <script src="../core/agent.js"></script>
   <script src="dashboard.js"></script>
 </body>
 </html>

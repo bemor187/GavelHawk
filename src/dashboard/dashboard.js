@@ -856,9 +856,78 @@ $("compRows").addEventListener("click", (e) => {
   if (e.target.classList.contains("rmComp")) send({ type: "removeComp", id: e.target.closest("tr").dataset.id });
 });
 
+
+// ---------- agents (M11) ----------
+// Switches live in chrome.storage.local "agent" (not in settings, so backups
+// and agents can't turn them on). Bid requests are confirmed here.
+async function loadAgent() {
+  const c = GHAgent.cleanCfg((await chrome.storage.local.get("agent")).agent);
+  $("agentApi").checked = c.api; $("agentBids").checked = c.bids; $("agentBridge").checked = c.bridge;
+  $("agentBridgeUrl").value = c.bridgeUrl; $("agentToken").value = c.token;
+  for (const id of ["agentBids", "agentBridge"]) $(id).disabled = !c.api;
+}
+async function saveAgent(patch) {
+  const cur = GHAgent.cleanCfg((await chrome.storage.local.get("agent")).agent);
+  await chrome.storage.local.set({ agent: { ...cur, ...patch } });
+}
+$("agentBox").addEventListener("change", async (e) => {
+  const key = { agentApi: "api", agentBids: "bids", agentBridge: "bridge" }[e.target.id];
+  if (!key) return;
+  await saveAgent({ [key]: e.target.checked });
+  toast({ api: "Agent API", bids: "Agent bid requests", bridge: "Local bridge" }[key] + (e.target.checked ? " on." : " off."));
+});
+$("agentForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const url = $("agentBridgeUrl").value.trim() || GHAgent.DEFAULT_CFG.bridgeUrl;
+  if (!GHAgent.bridgeUrlOk(url)) return toast("Use ws://127.0.0.1:<port>/ext for this computer, or a wss:// address.", true);
+  await saveAgent({ bridgeUrl: url, token: $("agentToken").value.trim() });
+  $("agentSaved").textContent = "Saved ✓";
+  setTimeout(() => ($("agentSaved").textContent = ""), 2000);
+};
+const BRIDGE_STATE = { off: "off", connecting: "connecting…", connected: "connected ✓", disconnected: "not connected (is the bridge running?)",
+  "bad-token": "the bridge refused the token", error: "couldn't connect" };
+async function renderAgentState() {
+  const { agentBridge: b, agentLog: log = [] } = await chrome.storage.session.get(["agentBridge", "agentLog"]);
+  $("agentBridgeState").textContent = BRIDGE_STATE[b?.state] || "off";
+  const last = log.at(-1);
+  $("agentLogLine").textContent = last ? `Last agent call: ${last.tool} (${last.ok ? "ok" : last.code}) at ${new Date(last.at).toLocaleTimeString()}, ${log.length} this session.` : "";
+}
+const KIND_TEXT = { now: "now", at: "at a set time", snipe: "seconds before close" };
+async function renderAgentReqs() {
+  const reqs = (await send({ type: "agentRequests" })) || {};
+  const list = Object.entries(reqs).sort((a, b) => a[1].at - b[1].at);
+  $("agentReqWrap").hidden = !list.length;
+  $("agentReqs").innerHTML = list.map(([id, q]) => {
+    const fires = q.kind === "now" ? "right after you confirm" : new Date(q.when || q.endsAt - q.leadSec * 1000).toLocaleString();
+    return `<div class="card" data-id="${esc(id)}">
+      <div><b>${money(q.amount)}</b> ${esc(KIND_TEXT[q.kind] || q.kind)}${q.kind === "snipe" ? ` (${esc(q.leadSec)}s)` : ""} on
+        ${/^https:\/\//i.test(q.url) ? `<a href="${esc(q.url)}" target="_blank" rel="noopener">${esc(q.title || q.url)}</a>` : esc(q.title || q.url)}</div>
+      <div class="meta">Fires ${esc(fires)} · asked ${esc(new Date(q.at).toLocaleString())}</div>
+      ${q.reason ? `<div class="meta">The agent's reason (its words, not checked): ${esc(q.reason)}</div>` : ""}
+      ${q.budgetWarning ? `<div class="meta status-out">${esc(q.budgetWarning)}</div>` : ""}
+      <div class="row"><button class="small agentYes">Confirm this bid</button> <button class="secondary small agentNo">Decline</button></div></div>`;
+  }).join("");
+}
+$("agentReqs").addEventListener("click", async (e) => {
+  const card = e.target.closest(".card");
+  if (!card) return;
+  if (e.target.classList.contains("agentNo")) { await send({ type: "agentDecline", id: card.dataset.id }); toast("Declined. Nothing was bid."); }
+  if (e.target.classList.contains("agentYes")) {
+    const r = await send({ type: "agentConfirm", id: card.dataset.id });
+    toast(r?.error || "Confirmed. It's under Scheduled bids now.", !!r?.error);
+  }
+  renderAgentReqs();
+});
+
 // ---------- live updates ----------
 chrome.storage.onChanged.addListener((ch, area) => {
-  if (area === "session") { if (ch.xsearch) { xState = ch.xsearch.newValue || null; renderX(); } return; }
+  if (area === "session") {
+    if (ch.xsearch) { xState = ch.xsearch.newValue || null; renderX(); }
+    if (ch.agentBridge || ch.agentLog) renderAgentState();
+    return;
+  }
+  if (ch.agent) { loadAgent(); }
+  if (ch.agentRequests) renderAgentReqs();
   if (ch.settings) { getSettings().then((v) => { settings = v; }); renderSiteList(); renderBidSiteList(); renderXSites(); }
   if (ch.tipsDismissed) renderWelcome();
   if (ch.searchHidden) { xHidden = ch.searchHidden.newValue || {}; renderX(); }
@@ -875,6 +944,7 @@ setInterval(render, 60000); // keep "time left" current
   renderViews();
   showTab(); loadSettings(); renderSearches(); renderBids(); renderLastBid(); renderSiteList(); renderBidSiteList();
   initX(); renderWelcome(); renderComps(); renderPickups();
+  loadAgent(); renderAgentState(); renderAgentReqs();
   await loadAuctions();
   renderBudget();
 })();

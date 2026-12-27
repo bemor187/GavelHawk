@@ -13,7 +13,8 @@ computer only:
 
 - The auctions you watch, bid on, win or lose: titles, prices, closing times, locations and links.
 - Your notes, tags, hidden lots, saved searches and saved views.
-- Bids you schedule in GavelHawk and the results of bids and practice runs.
+- Bids you schedule in GavelHawk and the results of bids and practice runs, and bid requests from agents.
+- If you use agents: your agent switches and the local bridge's address and token.
 - Your settings: home ZIP code, distance limit, buyer's premium, sales tax, gas price and MPG, budget,
   which sites are on, and an optional uShip link.
 
@@ -33,6 +34,13 @@ GavelHawk has no server, no analytics, no ads network and no tracking. The only 
 - **Zippopotam.us** (api.zippopotam.us), a free ZIP-code lookup, to turn ZIP codes and town names into map
   points for the distance filter. It receives a ZIP code or a town and state, never your name or anything else.
   Its own privacy terms apply.
+- **Your own computer, if you turn on agents.** In Settings > Agents you can let AI agents and scripts use
+  GavelHawk through a small program you run on your own computer (the "local bridge", docs/AGENTS.md).
+  GavelHawk then connects to that program at 127.0.0.1 (or a `wss://` address you type) and answers its
+  questions with your saved GavelHawk data. This is off until you turn it on. What an agent you run does
+  with that data is up to that agent and its provider: an agent built on a cloud AI model sends what it
+  reads to that model's provider, under that provider's terms. GavelHawk never sends anything to an AI
+  provider itself. An agent can't place a bid: it can only ask, and you confirm in GavelHawk.
 - **uShip**, only if you set a uShip link and click "Get a shipping quote". That opens uShip's site in a new tab.
   It is an affiliate link, so uShip may tell the developer that a shipment was booked through it. Nothing is
   sent before you click.

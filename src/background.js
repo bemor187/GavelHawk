@@ -11,7 +11,8 @@ import "./core/alerts.js";
 import "./core/budget.js";
 import "./core/comps.js";
 import "./core/pickup.js";
-const { GHStore, GHMigrate, GHSites, GHLifecycle, GHXSearch, GHAlerts, GHBudget, GHComps, GHPickup } = globalThis;
+import "./core/agent.js";
+const { GHStore, GHMigrate, GHSites, GHLifecycle, GHXSearch, GHAlerts, GHBudget, GHComps, GHPickup, GHAgent } = globalThis;
 const { getSettings, cleanSettings, listingKey, milesBetween, money, siteEnabled } = globalThis.GH;
 
 const local = chrome.storage.local, session = chrome.storage.session;
@@ -516,6 +517,82 @@ async function fireBid(alarmId) {
   notify(res?.ok ? "Bid placed" : "Bid FAILED", msg, b.url);
 }
 
+// ---------- shared by messages and the agent API ----------
+async function pickupPlan() {
+  // Wins to collect, grouped into trips by distance (M10.5).
+  await ready();
+  const s = await getSettings();
+  const wins = (await GHStore.all()).filter(GHPickup.isWin);
+  const items = [];
+  for (const r of wins) items.push({ ...r, ll: await GH.placeLatLon(r.zip || r.location).catch(() => null) });
+  const home = await GH.placeLatLon(s.homeZip).catch(() => null);
+  return GHPickup.plan(items, { groupMiles: +s.pickupGroupMiles || 25, home })
+    .map((t) => ({ ...t, items: t.items.map(({ ll, history, keywords, ...rest }) => rest) }));
+}
+
+async function setPickup(msg) {
+  // Your own deadline (or none), or mark a win picked up / not yet.
+  await ready();
+  return !!(await GHStore.update(msg.id, (r) => {
+    if (!r) return undefined;
+    const next = { ...r };
+    if ("pickupBy" in msg) { next.pickupBy = msg.pickupBy ?? null; next.pickupBySource = msg.pickupBy == null ? null : "you"; }
+    if ("pickedUp" in msg) next.pickedUp = msg.pickedUp ? Date.now() : null;
+    return next;
+  }));
+}
+
+async function cancelBid(id) {
+  if (snipes.has(id)) await finishSnipe(id, "Bid cancelled", "Nothing was bid.");
+  const { bids = {} } = await local.get("bids");
+  delete bids[id];
+  await local.set({ bids });
+  await chrome.alarms.clear(id);
+  return true;
+}
+
+async function costAt(msg) {
+  // True cost of bidding msg.amount on a listing: the record's own premium
+  // and miles when GavelHawk has seen the lot, else your Settings.
+  await ready();
+  const s = await getSettings();
+  const id = recordId(msg.url);
+  const r = id ? await GHStore.get(id) : null;
+  const sc = r?.premiumPct != null ? { ...s, buyerPremiumPct: r.premiumPct } : s;
+  return { ...GH.trueCost(+msg.amount || 0, sc, r?.miles ?? null), premiumPct: sc.buyerPremiumPct,
+    salesTaxPct: s.salesTaxPct, miles: r?.miles ?? null, gasOn: s.gasPrice > 0 };
+}
+
+// ---------- scheduling a bid (popup, dashboard, listing panel, agent requests you confirm) ----------
+async function scheduleBidFrom(msg) {
+  const site = GHSites.forUrl(msg.url);
+  // "now": one bid right away; "at": a set time; "snipe": N s before close.
+  const kind = msg.now ? "now" : msg.leadSec ? "snipe" : "at";
+  if (!GHSites.canBid(site, kind, await getSettings())) {
+    const name = site ? site.name : "this site";
+    if (!site?.capabilities?.bid) return { error: `GavelHawk tracks ${name} but doesn't bid there.` };
+    if (!GHSites.canBid(site, kind, { bidSites: [site.id] }))
+      return { error: `${name}'s terms rule out ${kind === "snipe" ? "seconds-before-close" : "set-time"} bids. Use Bid now.` };
+    return { error: `Bidding on ${name} is off. Turn it on in Settings > Bidding first.` };
+  }
+  if (!(+msg.amount > 0)) return { error: "Enter a bid amount." };
+  const { bids = {} } = await local.get("bids");
+  const id = "bid-" + Date.now();
+  const leadSec = kind === "snipe" && msg.endsAt ? +msg.leadSec : null;
+  if (kind === "snipe" && !leadSec) return { error: "Closing time unknown." };
+  const when = kind === "now" ? Date.now() : leadSec ? msg.endsAt - leadSec * 1000 : msg.when;
+  bids[id] = { url: msg.url, amount: msg.amount, when, title: msg.title || "", kind,
+    ...(leadSec ? { leadSec, endsAt: msg.endsAt } : {}), ...(msg.dryRun ? { dryRun: true } : {}) };
+  await local.set({ bids });
+  if (kind === "now") { fireBid(id); return { id }; }
+  const alarmAt = leadSec ? Math.max(Date.now() + 500, when - ARM_MS) : when;
+  chrome.alarms.create(id, { when: alarmAt });
+  // Alarms under 30 s out may be delayed to 30 s (packed extensions), so
+  // also arm directly; fireBid ignores the second call.
+  if (alarmAt - Date.now() < 30000) setTimeout(() => fireBid(id), Math.max(0, alarmAt - Date.now()));
+  return { id };
+}
+
 // ---------- review pages (M9, bid flow "nextpage") ----------
 // tab id -> { key, amount, at, resolve }. Only a tab GavelHawk just pressed a
 // bid button in gets its review page confirmed, once, within 90 s.
@@ -629,11 +706,306 @@ async function sweepStaleBids() {
 }
 chrome.runtime.onStartup.addListener(sweepStaleBids);
 
+// ---------- agent API (M11): AI models and scripts (docs/AGENTS.md) ----------
+// Every way in (self.gavelHawkAgent, the local bridge, its CLI and MCP server)
+// ends in agentCall, which runs GHAgent.dispatch: the per-site rules there
+// decide what an agent may do. Bids from agents are requests you confirm.
+const agentCfg = async () => GHAgent.cleanCfg((await local.get("agent")).agent);
+const iso = (ms) => (ms ? new Date(ms).toISOString() : null);
+const dash = (hash) => chrome.runtime.getURL("src/dashboard/dashboard.html" + (hash ? "#" + hash : ""));
+const REQ_TTL = 24 * 3600 * 1000;
+
+function slimLot(r) {
+  if (!r) return null;
+  return { id: r.id, site: r.site, url: r.url, title: r.title, status: r.status, watched: !!r.watched,
+    price: r.price, currency: r.currency || "USD", ends_at: iso(r.endsAt), high_bidder: !!r.highBidder,
+    my_max_bid: r.myMaxBid ?? null, my_bids: (r.myBids || []).map((b) => ({ amount: b.amount, at: iso(b.at), source: b.source })),
+    final_price: r.finalPrice ?? null, location: r.location || "", zip: r.zip || null, miles: r.miles ?? null,
+    premium_pct: r.premiumPct ?? null, pickup_only: !!r.pickupOnly, notes: r.notes || "", tags: r.tags || [],
+    pickup_by: r.pickupBy ? new Date(r.pickupBy).toISOString().slice(0, 10) : null, picked_up: !!r.pickedUp,
+    last_checked: iso(r.lastChecked) };
+}
+async function lotOf(a) {
+  await ready();
+  const id = a.id || (a.url && recordId(a.url));
+  return id ? GHStore.get(id) : null;
+}
+const notSaved = { error: "That lot isn't saved in GavelHawk. gavelhawk_list_lots shows what is.", code: "not_found" };
+
+// Bid requests from agents, waiting for your Confirm in the dashboard.
+async function agentRequests() {
+  const { agentRequests: reqs = {} } = await local.get("agentRequests");
+  const now = Date.now();
+  let changed = false;
+  for (const [id, q] of Object.entries(reqs)) {
+    const gone = now - q.at > REQ_TTL || (q.kind !== "now" && q.when && q.when < now) || (q.endsAt && q.endsAt < now);
+    if (gone) { delete reqs[id]; changed = true; }
+  }
+  if (changed) await local.set({ agentRequests: reqs });
+  return reqs;
+}
+// The bid parameters for an agent's practice run or request, from its args.
+async function agentBidPlan(a) {
+  const r = await lotOf({ url: a.url });
+  const p = { url: a.url, amount: +a.amount, title: r?.title || "", now: a.kind === "now" };
+  if (a.kind === "at") p.when = Date.parse(a.when);
+  if (a.kind === "snipe") {
+    if (!r?.endsAt) return { error: "GavelHawk doesn't know when this lot closes yet. Call gavelhawk_watch_lot, then gavelhawk_refresh_lot.", code: "need_close_time" };
+    p.leadSec = a.lead_sec; p.endsAt = r.endsAt;
+  }
+  const fireAt = p.now ? Date.now() : p.when || p.endsAt - p.leadSec * 1000;
+  if (!p.now && !(fireAt > Date.now())) return { error: "That time has already passed.", code: "bad_args" };
+  return p;
+}
+
+const agentImpl = {
+  async gavelhawk_status() {
+    const cfg = await agentCfg(), s = await getSettings();
+    return { app: "GavelHawk", version: chrome.runtime.getManifest().version, api: GHAgent.API,
+      agent_bid_requests: cfg.bids, home_zip_set: !!s.homeZip,
+      sites_on: GHAgent.siteSummary(GHSites, s).filter((x) => x.on),
+      requests_waiting: Object.keys(await agentRequests()).length,
+      rule: "Agents may open, read or bid on a site only where its terms allow bots (GSA Auctions). Elsewhere agents use GavelHawk's saved data only. Real bids are requests the owner confirms." };
+  },
+  async gavelhawk_list_sites() { return GHAgent.siteSummary(GHSites, await getSettings()); },
+  async gavelhawk_list_lots(a) {
+    await ready();
+    const words = String(a.q || "").toLowerCase().split(/\s+/).filter(Boolean);
+    const now = Date.now();
+    const rows = (await GHStore.all()).filter((r) => (!a.status || r.status === a.status) && (!a.site || r.site === a.site) &&
+      (a.watched == null || !!r.watched === a.watched) && (!a.open_only || (r.endsAt && r.endsAt > now)) &&
+      words.every((w) => [r.title, r.location, ...(r.tags || [])].join(" ").toLowerCase().includes(w)));
+    rows.sort((x, y) => (y.endsAt || 0) - (x.endsAt || 0));
+    const limit = a.limit || 50;
+    return { total: rows.length, lots: rows.slice(0, limit).map(slimLot) };
+  },
+  async gavelhawk_get_lot(a) {
+    const r = await lotOf(a);
+    if (!r) return notSaved;
+    const cost = r.price ? await costAt({ url: r.url, amount: r.price }) : null;
+    return { ...slimLot(r), true_cost_at_price: cost && { total: cost.total, premium: cost.premium, tax: cost.tax, gas: cost.gas ?? null },
+      history: (r.history || []).slice(-20).map((h) => ({ at: iso(h.at), from: h.from, to: h.to, why: h.why })) };
+  },
+  async gavelhawk_watch_lot(a, info) {
+    const id = recordId(a.url);
+    if (!id) return { error: "That isn't a lot page GavelHawk knows.", code: "bad_args" };
+    await ready();
+    const r = await GHStore.get(id);
+    if (!r && info.savedOnly)
+      return { error: `${info.site.name}'s terms ban bots, so an agent can't add lots from it. The owner can open the lot and press Watch in the GavelHawk panel.`, code: "site_not_allowed" };
+    if (r?.watched) return { id, watching: true, already: true };
+    if (r) { await GHStore.update(id, (x) => (x ? { ...x, watched: true } : undefined)); return { id, watching: true }; }
+    await toggleWatch({ url: a.url, title: a.title || "" });
+    return { id, watching: true, note: "Saved. GavelHawk reads the page on its next check, or call gavelhawk_refresh_lot." };
+  },
+  async gavelhawk_unwatch_lot(a) {
+    const r = await lotOf(a);
+    if (!r) return notSaved;
+    if (r.watched) await toggleWatch({ url: r.url });
+    return { id: r.id, watching: false };
+  },
+  async gavelhawk_set_note(a) {
+    const r = await lotOf(a);
+    const url = r?.url || a.url;
+    if (!url) return notSaved;
+    const saved = await patchRecord({ url, title: r?.title || "" }, { notes: a.text, notesUpdated: Date.now() });
+    return saved ? { id: saved.id, notes: saved.notes } : notSaved;
+  },
+  async gavelhawk_set_max_bid(a) {
+    const r = await lotOf(a);
+    if (!r) return notSaved;
+    const saved = await patchRecord({ url: r.url }, { myMaxBid: a.amount > 0 ? a.amount : null });
+    return { id: r.id, my_max_bid: saved?.myMaxBid ?? null, note: "No bid was placed." };
+  },
+  async gavelhawk_true_cost(a) { return costAt({ url: a.url || "", amount: a.amount }); },
+  async gavelhawk_budget(a) {
+    const chk = await budgetFor(a.url || "", +a.amount || 0);
+    await ready();
+    const { bids = {} } = await local.get("bids");
+    const c = GHBudget.committed(await GHStore.all(), bids, recordId);
+    return { ...chk, items: c.items };
+  },
+  async gavelhawk_past_closes(a) {
+    await compsBackfill();
+    const { comps = [] } = await local.get("comps");
+    return GHComps.similar(comps, a.title, { limit: a.limit || 8 });
+  },
+  async gavelhawk_pickups() { return pickupPlan(); },
+  async gavelhawk_set_pickup(a) {
+    const r = await lotOf(a);
+    if (!r) return notSaved;
+    const msg = { id: r.id };
+    if (a.pickup_by != null) msg.pickupBy = a.pickup_by ? new Date(a.pickup_by + "T12:00:00").getTime() : null;
+    if (a.picked_up != null) msg.pickedUp = a.picked_up;
+    await setPickup(msg);
+    return slimLot(await GHStore.get(r.id));
+  },
+  async gavelhawk_list_searches() {
+    const { searches = {} } = await local.get("searches");
+    return Object.values(searches).map((x) => ({ id: x.id, kind: x.kind || "site", q: x.q || null, url: x.url || null,
+      new_count: x.newCount || 0, last_checked: iso(x.lastChecked), alert: x.alert !== false,
+      new_items: (x.newItems || []).slice(0, 25).map((i) => ({ title: i.title, url: i.url, price: i.price ?? null, ends_at: iso(i.endsAt), site: i.site || null })) }));
+  },
+  async gavelhawk_list_bids() {
+    const { bids = {}, lastBidResult = null } = await local.get(["bids", "lastBidResult"]);
+    const reqs = await agentRequests();
+    return {
+      scheduled: Object.entries(bids).map(([id, b]) => ({ id, url: b.url, title: b.title, amount: b.amount, kind: b.kind || (b.leadSec ? "snipe" : "at"),
+        fires_at: iso(b.when), practice: !!b.dryRun, armed: !!b.armed })),
+      waiting_for_owner: Object.entries(reqs).map(([id, q]) => ({ id, url: q.url, title: q.title, amount: q.amount, kind: q.kind,
+        fires_at: iso(q.when || (q.endsAt && q.endsAt - q.leadSec * 1000)), asked_at: iso(q.at), reason: q.reason || "" })),
+      last_result: lastBidResult && { title: lastBidResult.title, message: lastBidResult.message, url: lastBidResult.url, at: iso(lastBidResult.at) }
+    };
+  },
+  async gavelhawk_cancel_bid(a) {
+    if (a.id.startsWith("req-")) {
+      const reqs = await agentRequests();
+      if (!reqs[a.id]) return { error: "No such request.", code: "not_found" };
+      delete reqs[a.id];
+      await local.set({ agentRequests: reqs });
+      return { cancelled: a.id };
+    }
+    const { bids = {} } = await local.get("bids");
+    if (!bids[a.id]) return { error: "No such scheduled bid.", code: "not_found" };
+    await cancelBid(a.id);
+    return { cancelled: a.id, note: "Nothing was bid." };
+  },
+  async gavelhawk_get_settings() {
+    const s = await getSettings();
+    return { ...Object.fromEntries(GHAgent.AGENT_SETTINGS.map((k) => [k, s[k]])), enabledSites: s.enabledSites, bidSites: s.bidSites,
+      note: "enabledSites and bidSites are the owner's to change, in GavelHawk Settings." };
+  },
+  async gavelhawk_update_settings(a) {
+    if (a.homeZip != null && a.homeZip !== "" && !/^\d{5}$/.test(a.homeZip)) return { error: "homeZip must be 5 digits.", code: "bad_args" };
+    const cur = await getSettings(), next = { ...cur };
+    for (const k of GHAgent.AGENT_SETTINGS) if (a[k] != null) next[k] = a[k];
+    if (next.homeZip !== cur.homeZip) { await ready(); await GHStore.putMany((await GHStore.all()).map((r) => ({ ...r, miles: null }))); }
+    await local.set({ settings: next });
+    return agentImpl.gavelhawk_get_settings();
+  },
+  async gavelhawk_refresh_lot(a) {
+    const r = await lotOf(a);
+    if (!r) return { error: "Watch it first (gavelhawk_watch_lot), then refresh.", code: "not_found" };
+    await refreshWatchlist(r.id);
+    return slimLot(await GHStore.get(r.id));
+  },
+  async gavelhawk_check_now() {
+    if (polling) return { error: "A check is already running. Try again in a minute.", code: "busy" };
+    polling = true;
+    try { await refreshWatchlist(); await checkSearches(); } finally { polling = false; }
+    return { done: true, note: "Only GSA Auctions lots and searches are read. Call gavelhawk_list_lots or gavelhawk_list_searches." };
+  },
+  async gavelhawk_practice_bid(a) {
+    const p = await agentBidPlan(a);
+    if (p.error) return p;
+    const res = await scheduleBidFrom({ ...p, dryRun: true });
+    return res.error ? { error: res.error, code: "refused" }
+      : { id: res.id, practice: true, note: "Practice run: GavelHawk opens the lot and clicks nothing. The result shows in gavelhawk_list_bids (last_result)." };
+  },
+  async gavelhawk_propose_bid(a) {
+    const p = await agentBidPlan(a);
+    if (p.error) return p;
+    const reqs = await agentRequests();
+    if (Object.keys(reqs).length >= 20) return { error: "20 requests are already waiting for the owner.", code: "busy" };
+    const id = "req-" + Date.now() + Math.random().toString(36).slice(2, 6);
+    const budget = await budgetFor(p.url, p.amount);
+    reqs[id] = { url: p.url, title: p.title, amount: p.amount, kind: a.kind, when: p.when || null, leadSec: p.leadSec || null,
+      endsAt: p.endsAt || null, reason: String(a.reason || "").slice(0, 300), at: Date.now(), budgetWarning: budget.warning || "" };
+    await local.set({ agentRequests: reqs });
+    notify("Bid request from an agent", `${money(p.amount)} on ${p.title || p.url}. Open GavelHawk to confirm or decline.${budget.warning ? " " + budget.warning : ""}`, dash("bids"));
+    return { request_id: id, status: "waiting for the owner", note: "Nothing is bid unless the owner presses Confirm in GavelHawk. gavelhawk_list_bids shows where it stands." };
+  }
+};
+
+// Recent calls, for the dashboard (session only).
+async function agentLog(entry) {
+  const { agentLog: log = [] } = await session.get("agentLog");
+  await session.set({ agentLog: [...log, entry].slice(-30) });
+}
+async function agentCall(name, args, via) {
+  const cfg = await agentCfg(), settings = await getSettings();
+  const r = await GHAgent.dispatch(name, args, { cfg, settings, sites: GHSites, impl: agentImpl });
+  agentLog({ at: Date.now(), via, tool: String(name).slice(0, 64), ok: r.ok, code: r.code || null }).catch(() => {});
+  return r;
+}
+// For headless runners (Playwright: serviceWorker.evaluate). Same rules.
+globalThis.gavelHawkAgent = Object.freeze({
+  api: GHAgent.API,
+  status: () => agentCall("gavelhawk_status", {}, "worker"),
+  tools: (format = "openai") => GHAgent.tools(format),
+  call: (name, args) => agentCall(name, args, "worker")
+});
+
+// ---------- the local bridge (bridge/gavelhawk-bridge.mjs) ----------
+// The extension connects out to the bridge on your computer; agents talk to
+// the bridge. Off until you turn it on and paste the bridge's token.
+let bridgeWs = null, bridgePing = null;
+const bridgeState = (state, detail = "") => session.set({ agentBridge: { state, detail, at: Date.now() } });
+async function bridgeConnect() {
+  const cfg = await agentCfg();
+  const key = cfg.bridgeUrl + "|" + cfg.token;
+  if (!(cfg.api && cfg.bridge && cfg.token)) {
+    if (bridgeWs) { try { bridgeWs.close(); } catch {} bridgeWs = null; }
+    chrome.alarms.clear("agent-bridge");
+    return bridgeState("off");
+  }
+  chrome.alarms.create("agent-bridge", { periodInMinutes: 1 });     // reconnects if the bridge restarts
+  if (bridgeWs && bridgeWs.readyState <= 1 && bridgeWs.ghKey === key) return;
+  if (bridgeWs) { try { bridgeWs.close(); } catch {} }
+  let ws;
+  try { ws = new WebSocket(cfg.bridgeUrl + "?token=" + encodeURIComponent(cfg.token)); }
+  catch (e) { return bridgeState("error", String(e.message || e)); }
+  ws.ghKey = key;
+  bridgeWs = ws;
+  bridgeState("connecting");
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ hello: "gavelhawk", version: chrome.runtime.getManifest().version, api: GHAgent.API }));
+    bridgeState("connected");
+    clearInterval(bridgePing);
+    // Traffic every 20 s keeps the service worker awake while connected.
+    bridgePing = setInterval(() => { try { ws.send('{"ping":1}'); } catch {} }, 20000);
+  };
+  ws.onmessage = async (ev) => {
+    let m;
+    try { m = JSON.parse(ev.data); } catch { return; }
+    if (m == null || m.id == null) return;
+    let out;
+    if (m.method === "status") out = await agentCall("gavelhawk_status", {}, "bridge");
+    else if (m.method === "tools") out = { ok: true, result: GHAgent.tools((m.params && m.params.format) || "openai") };
+    else if (m.method === "call") {
+      const c = GHAgent.normalizeCall(m.params);
+      out = c.error ? { ok: false, code: "bad_args", error: c.error } : await agentCall(c.name, c.args, "bridge");
+    } else out = { ok: false, code: "unknown_method", error: "unknown method" };
+    try { ws.send(JSON.stringify(out.ok ? { id: m.id, result: out.result } : { id: m.id, error: out.error, code: out.code })); } catch {}
+  };
+  ws.onclose = (ev) => {
+    if (bridgeWs === ws) { bridgeWs = null; clearInterval(bridgePing); }
+    bridgeState(ev.code === 4001 ? "bad-token" : "disconnected", ev.code === 4001 ? "The bridge refused the token." : "");
+  };
+  ws.onerror = () => {};
+}
+bridgeConnect();
+chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.agent) bridgeConnect(); });
+
+// Confirm or decline an agent's bid request: only from GavelHawk's own pages.
+const fromOwnPage = (sender) => !!sender?.url && sender.url.startsWith(chrome.runtime.getURL("src/"));
+async function confirmAgentRequest(id) {
+  const reqs = await agentRequests();
+  const q = reqs[id];
+  if (!q) return { error: "That request has expired or was withdrawn." };
+  if (!(await agentCfg()).bids) return { error: "Agent bid requests are off in Settings > Agents." };
+  delete reqs[id];
+  await local.set({ agentRequests: reqs });
+  return scheduleBidFrom({ url: q.url, amount: q.amount, title: q.title, now: q.kind === "now",
+    ...(q.kind === "at" ? { when: q.when } : {}), ...(q.kind === "snipe" ? { leadSec: q.leadSec, endsAt: q.endsAt } : {}) });
+}
+
 // ---------- alarms ----------
 let polling = false, searching = false;
 chrome.alarms.onAlarm.addListener(async (a) => {
   if (a.name.startsWith("bid-")) return fireBid(a.name);
   if (a.name.startsWith("settle:")) return refreshWatchlist(a.name.slice(7));
+  if (a.name === "agent-bridge") return bridgeConnect();
   if (a.name === "poll") sweepStaleBids();
   if (a.name === "poll" && !polling) {
     polling = true;
@@ -695,34 +1067,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         checkSearches(id).catch(() => {}); // first run just records what's already there
         return { id };
       }
-      case "scheduleBid": {
-        const site = GHSites.forUrl(msg.url);
-        // "now": one bid right away; "at": a set time; "snipe": N s before close.
-        const kind = msg.now ? "now" : msg.leadSec ? "snipe" : "at";
-        if (!GHSites.canBid(site, kind, await getSettings())) {
-          const name = site ? site.name : "this site";
-          if (!site?.capabilities?.bid) return { error: `GavelHawk tracks ${name} but doesn't bid there.` };
-          if (!GHSites.canBid(site, kind, { bidSites: [site.id] }))
-            return { error: `${name}'s terms rule out ${kind === "snipe" ? "seconds-before-close" : "set-time"} bids. Use Bid now.` };
-          return { error: `Bidding on ${name} is off. Turn it on in Settings > Bidding first.` };
-        }
-        if (!(+msg.amount > 0)) return { error: "Enter a bid amount." };
-        const { bids = {} } = await local.get("bids");
-        const id = "bid-" + Date.now();
-        const leadSec = kind === "snipe" && msg.endsAt ? +msg.leadSec : null;
-        if (kind === "snipe" && !leadSec) return { error: "Closing time unknown." };
-        const when = kind === "now" ? Date.now() : leadSec ? msg.endsAt - leadSec * 1000 : msg.when;
-        bids[id] = { url: msg.url, amount: msg.amount, when, title: msg.title || "", kind,
-          ...(leadSec ? { leadSec, endsAt: msg.endsAt } : {}), ...(msg.dryRun ? { dryRun: true } : {}) };
-        await local.set({ bids });
-        if (kind === "now") { fireBid(id); return { id }; }
-        const alarmAt = leadSec ? Math.max(Date.now() + 500, when - ARM_MS) : when;
-        chrome.alarms.create(id, { when: alarmAt });
-        // Alarms under 30 s out may be delayed to 30 s (packed extensions), so
-        // also arm directly; fireBid ignores the second call.
-        if (alarmAt - Date.now() < 30000) setTimeout(() => fireBid(id), Math.max(0, alarmAt - Date.now()));
-        return { id };
-      }
+      case "scheduleBid":
+        return scheduleBidFrom(msg);
       case "getEnd": {
         // For a listing URL that isn't open: read it in a hidden tab.
         return await readPage(msg.url, { type: "getEnd" });
@@ -758,14 +1104,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         await local.set({ searchHidden });
         return true;
       }
-      case "cancelBid": {
-        if (snipes.has(msg.id)) await finishSnipe(msg.id, "Bid cancelled", "Nothing was bid.");
-        const { bids = {} } = await local.get("bids");
-        delete bids[msg.id];
-        await local.set({ bids });
-        await chrome.alarms.clear(msg.id);
-        return true;
-      }
+      case "cancelBid":
+        return cancelBid(msg.id);
       case "checkNow":
         if (polling) return "busy";
         polling = true;
@@ -792,28 +1132,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         await local.set({ comps: comps.filter((c) => c.id !== msg.id) });
         return true;
       }
-      case "pickupPlan": {
-        // Wins to collect, grouped into trips by distance (M10.5).
-        await ready();
-        const s = await getSettings();
-        const wins = (await GHStore.all()).filter(GHPickup.isWin);
-        const items = [];
-        for (const r of wins) items.push({ ...r, ll: await GH.placeLatLon(r.zip || r.location).catch(() => null) });
-        const home = await GH.placeLatLon(s.homeZip).catch(() => null);
-        return GHPickup.plan(items, { groupMiles: +s.pickupGroupMiles || 25, home })
-          .map((t) => ({ ...t, items: t.items.map(({ ll, history, keywords, ...rest }) => rest) }));
-      }
-      case "setPickup": {
-        // Your own deadline (or none), or mark a win picked up / not yet.
-        await ready();
-        return !!(await GHStore.update(msg.id, (r) => {
-          if (!r) return undefined;
-          const next = { ...r };
-          if ("pickupBy" in msg) { next.pickupBy = msg.pickupBy ?? null; next.pickupBySource = msg.pickupBy == null ? null : "you"; }
-          if ("pickedUp" in msg) next.pickedUp = msg.pickedUp ? Date.now() : null;
-          return next;
-        }));
-      }
+      case "pickupPlan":
+        return pickupPlan();
+      case "setPickup":
+        return setPickup(msg);
       case "pickupIcs": {
         await ready();
         return GHPickup.ics((await GHStore.all()).filter(GHPickup.isWin));
@@ -833,16 +1155,19 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         updateBadge();
         return true;
       }
-      case "costAt": {
-        // True cost of bidding msg.amount on a listing: the record's own premium
-        // and miles when GavelHawk has seen the lot, else your Settings.
-        await ready();
-        const s = await getSettings();
-        const id = recordId(msg.url);
-        const r = id ? await GHStore.get(id) : null;
-        const sc = r?.premiumPct != null ? { ...s, buyerPremiumPct: r.premiumPct } : s;
-        return { ...GH.trueCost(+msg.amount || 0, sc, r?.miles ?? null), premiumPct: sc.buyerPremiumPct,
-          salesTaxPct: s.salesTaxPct, miles: r?.miles ?? null, gasOn: s.gasPrice > 0 };
+      case "costAt":
+        return costAt(msg);
+      case "agentRequests":
+        return agentRequests();
+      case "agentConfirm":
+        if (!fromOwnPage(sender)) return { error: "Only GavelHawk's own pages can confirm." };
+        return confirmAgentRequest(msg.id);
+      case "agentDecline": {
+        if (!fromOwnPage(sender)) return false;
+        const reqs = await agentRequests();
+        delete reqs[msg.id];
+        await local.set({ agentRequests: reqs });
+        return true;
       }
       case "clearNew": {
         const { searches = {} } = await local.get("searches");
