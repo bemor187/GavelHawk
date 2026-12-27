@@ -1,0 +1,3125 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script>
+// DEMO PAGE for store screenshots: the real GavelHawk dashboard code with a
+// stand-in for Chrome's extension APIs and made-up sample lots. Not the extension.
+(function () {
+  const H = 36e5, D = 24 * H, now = Date.now();
+  const listeners = [];
+  const area = (name, data) => ({
+    async get(k) {
+      if (k == null) return { ...data };
+      const keys = Array.isArray(k) ? k : typeof k === "string" ? [k] : Object.keys(k);
+      const out = {}; for (const x of keys) if (x in data) out[x] = data[x];
+      if (k && typeof k === "object" && !Array.isArray(k)) for (const [x, v] of Object.entries(k)) if (!(x in out)) out[x] = v;
+      return out;
+    },
+    async set(o) { const ch = {}; for (const [x, v] of Object.entries(o)) { ch[x] = { oldValue: data[x], newValue: v }; data[x] = v; } listeners.forEach((f) => f(ch, name)); },
+    async remove(k) { for (const x of [].concat(k)) delete data[x]; }
+  });
+  const res = (site, i, title, price, h, loc, miles, extra = {}) => ({ id: site + ":" + (2000 + i), site, url: "https://example.com/r/" + (2000 + i),
+    title, price, endsAt: now + h * H, location: loc, miles, ...extra });
+  const results = [
+    res("govdeals", 1, "2016 Ford F-350 dump truck", 14200, 30, "Orlando, FL", 38),
+    res("gsaauctions", 2, "2018 Ford F-150 XL pickup truck", 9100, 52, "Jacksonville, FL", 118),
+    res("hibid", 3, "1999 Chevrolet C6500 box truck", 3900, 20, "Lakeland, FL", 58),
+    res("publicsurplus", 4, "2011 International 4300 bucket truck", 7600, 75, "Tampa, FL", 74),
+    res("bidspotter", 5, "Truck bed toolbox, aluminum", 140, 9, "Ocala, FL", 88),
+    res("allsurplus", 6, "2015 Freightliner M2 flatbed truck", 21500, 96, "Sarasota, FL", 112),
+    res("govdeals", 7, "2013 Dodge Ram 2500 utility truck", 8300, 44, "Melbourne, FL", 22, { pickupOnly: true }),
+    res("proxibid", 8, "Isuzu NPR landscape truck", 6800, 140, "Fort Myers, FL", 160)
+  ];
+  const sites = {};
+  for (const r of results) sites[r.site] = { name: r.site, status: "done", mode: "fetch", count: results.filter((x) => x.site === r.site).length };
+  const local = area("local", {
+    settings: { homeZip: "32801", maxMiles: 150, buyerPremiumPct: 10, salesTaxPct: 6, pollMinutes: 30, hideTooFar: true,
+      enabledSites: ["govdeals", "gsaauctions", "hibid", "publicsurplus", "bidspotter", "allsurplus", "proxibid", "municibid"],
+      bidSites: ["gsaauctions"], budgetCap: 20000 },
+    tipsDismissed: true, searches: {}, bids: {}
+  });
+  const session = area("session", { xsearch: { q: "truck", done: true, at: now - 5 * 60000, sites, results } });
+  const wins = async () => (await GHStore.all()).filter((r) => r.status === "won" && !r.pickedUp);
+  window.chrome = {
+    storage: { local, session, onChanged: { addListener: (f) => listeners.push(f) } },
+    runtime: {
+      getURL: (p) => p, id: "demo",
+      async sendMessage(m) {
+        switch (m.type) {
+          case "budgetItems": {
+            const items = (await GHStore.all()).filter((r) => ["bidding", "winning", "outbid"].includes(r.status) && r.endsAt > Date.now() && r.myMaxBid > 0)
+              .map((r) => ({ id: r.id, title: r.title, url: r.url, amount: r.myMaxBid, source: r.status })).sort((a, b) => b.amount - a.amount);
+            return { total: items.reduce((a, x) => a + x.amount, 0), items };
+          }
+          case "pickupPlan": {
+            const w = await wins();
+            return w.length ? [{ where: "Melbourne, FL", milesFromHome: 64, deadline: Math.min(...w.map((r) => r.pickupBy || Infinity)), items: w }] : [];
+          }
+          case "compsAll": return [];
+          default: return null;
+        }
+      },
+      onMessage: { addListener() {} }
+    },
+    tabs: { create() {}, query: async () => [] },
+    alarms: { create() {}, clear: async () => true }
+  };
+})();
+
+</script>
+  <meta charset="utf-8">
+  <title>GavelHawk dashboard demo</title>
+<meta name="claude:search" content="A demo copy of the GavelHawk Chrome extension dashboard filled with made-up sample auction lots, used to take store screenshots. It shows the Auctions table, Search all sites results and the Pickups planner.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+:root {
+  --ink: #1b1f24; --muted: #5b6570; --line: #dfe3e8; --bg: #f5f6f8; --card: #fff;
+  --navy: #14324a; --amber: #e8a33d; --red: #b3261e; --green: #1e7a3c;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #e6e9ec; --muted: #9aa4ae; --line: #2c343c; --bg: #12171c; --card: #1a2128; --navy: #7fb2d8; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+input, select, textarea { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; width: 100%; }
+button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 7px 12px; background: var(--amber); color: #1b1f24; cursor: pointer; }
+button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+button.small { padding: 3px 8px; font-size: 12px; }
+button.danger { background: transparent; color: var(--red); border: 1px solid var(--line); }
+a { color: var(--navy); }
+hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+.gh-sponsor { margin: 8px 16px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 8px; background: var(--card); font-size: 13px; color: var(--ink); }
+.gh-sponsor[hidden] { display: none; }
+.gh-sponsor .gh-sp-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-right: 4px; }
+.gh-sponsor a { font-weight: 600; }
+.gh-sponsor .gh-sp-note { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 12px 20px; background: #14324a; color: #fff; }
+.brand { font-weight: 800; font-size: 18px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+nav a { color: #cfe0ee; text-decoration: none; padding: 6px 10px; border-radius: 8px; }
+nav a.active { background: rgba(255,255,255,.14); color: #fff; }
+header button.secondary { color: #fff; border-color: rgba(255,255,255,.35); }
+main { max-width: 1400px; margin: 0 auto; padding: 20px 16px 60px; }
+section { display: none; }
+section.active { display: block; }
+h2 { margin: 0 0 4px; }
+.hint { color: var(--muted); margin: 0 0 14px; font-size: 13px; }
+.pill { background: var(--amber); color: #1b1f24; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 700; }
+.table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td input { width: 90px; padding: 4px 6px; }
+tr:last-child td { border-bottom: 0; }
+.empty { padding: 24px; text-align: center; color: var(--muted); }
+.status-out { color: var(--red); font-weight: 600; }
+.status-win { color: var(--green); font-weight: 600; }
+.far { color: var(--red); }
+.inline { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.inline input { flex: 1 1 160px; }
+.cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+.card .meta { color: var(--muted); font-size: 12px; }
+.card .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.grid label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.grid label.check { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.grid label.check input { width: auto; }
+.actions { display: flex; gap: 8px; align-items: center; grid-column: 1 / -1; }
+.filebtn { font-weight: 600; border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+
+/* Auctions (M4) */
+.stats, .views, .toolbar { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 10px 0; }
+.chip { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; cursor: pointer; }
+.stat { font-size: 13px; color: var(--muted); margin-left: 8px; }
+.stat b { color: var(--ink); }
+.view { display: inline-flex; align-items: center; border: 1px solid transparent; border-radius: 8px; }
+.view.on { border-color: var(--amber); background: rgba(255,170,0,.15); }
+.view .x { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 6px; font-size: 16px; }
+.saveview { display: inline-flex; gap: 4px; margin-left: auto; }
+.saveview input { width: 130px; padding: 3px 6px; }
+.toolbar #q { flex: 1 1 260px; max-width: 420px; }
+.filterbox { margin: 8px 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.filterbox summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.flists { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+.flists fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px 6px; min-width: 150px; margin: 0; }
+.flists legend { font-size: 12px; text-transform: uppercase; color: var(--muted); }
+.flists select { font-size: 12px; }
+.opts { max-height: 120px; overflow-y: auto; display: grid; gap: 2px; }
+.opt { font-size: 13px; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.opt input { width: auto; }
+.franges { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; }
+.franges input[type=number] { width: 80px; padding: 3px 6px; }
+.franges label.check { display: flex; gap: 4px; align-items: center; }
+.franges label.check input { width: auto; }
+th[data-sort] { cursor: pointer; user-select: none; white-space: nowrap; }
+th[data-sort]::after { content: attr(data-arrow); }
+th.sorted { color: var(--ink); }
+td.title { min-width: 200px; max-width: 320px; }
+td.acts { white-space: nowrap; }
+td input.tags { width: 130px; }
+tr.is-hidden { opacity: .55; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #14324a; color: #fff; padding: 8px 16px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .4s; max-width: 90vw; z-index: 5; }
+#toast.show { opacity: 1; }
+#toast.bad { background: var(--red); }
+
+/* ---------- search all sites (M8) ---------- */
+.xsites { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.xsite { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; background: var(--card); }
+.xsite input { width: auto; margin: 0; }
+.xsite .st { color: var(--muted); }
+.xsite .st.err { color: var(--red); }
+.xsite .st.ok { color: var(--green); }
+.sitelist { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); margin-bottom: 18px; }
+.sitelist label { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--card); }
+.sitelist input { width: auto; margin-top: 3px; grid-row: span 2; }
+.sitelist .meta { color: var(--muted); font-size: 12px; }
+#bidForm .check { display: flex; align-items: center; gap: 6px; }
+#bidForm .check input { width: auto; flex: none; }
+
+[hidden] { display: none !important; }
+/* ---------- getting-started tips and search nudges ---------- */
+.welcome { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 12px; padding: 10px 16px; margin-bottom: 16px; font-size: 13px; }
+.welcome-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.welcome ol { margin: 8px 0 2px; padding-left: 20px; display: grid; gap: 4px; }
+.nudge { background: var(--card); border: 1px solid var(--line); border-left: 4px solid #e0a800; border-radius: 10px; padding: 8px 12px; margin: 6px 0; font-size: 13px; }
+.xsites.off { align-items: center; }
+.xsites.off .hint { margin: 0 4px 0 0; }
+.xadd { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--ink); cursor: pointer; width: auto; }
+.xadd:hover { border-style: solid; }
+.newitems { margin: 6px 0; }
+.newitems ul { margin: 4px 0 6px; padding-left: 18px; max-height: 220px; overflow: auto; }
+.newitems li { margin: 2px 0; }
+.newitems .meta { display: block; }
+label.check.small { font-size: 12px; }
+.budgetline { margin: 4px 0 8px; }
+#compResult ul { padding-left: 18px; }
+.trip ul.pickups { list-style: none; padding: 0; margin: 6px 0 0; }
+.trip ul.pickups li { padding: 6px 0; border-top: 1px solid var(--line, #e3e7eb); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+a.shipq { font-weight: 600; }
+label.wide { grid-column: 1 / -1; }
+
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">🦅 GavelHawk</div>
+    <nav>
+      <a href="#auctions">Auctions</a>
+      <a href="#search">Search all sites</a>
+      <a href="#searches">Saved searches <span id="newBadge" class="pill" hidden></span></a>
+      <a href="#bids">Scheduled bids</a>
+      <a href="#pickups">Pickups</a>
+      <a href="#comps">Past closes</a>
+      <a href="#notes">Notes</a>
+      <a href="#settings">Settings</a>
+    </nav>
+    <button id="checkNow" class="secondary">Check now</button>
+  </header>
+  <aside id="gh-sponsor" class="gh-sponsor" hidden></aside>
+
+  <main>
+    <div id="welcome" class="welcome" hidden>
+      <div class="welcome-head"><b>Getting started with GavelHawk</b> <button id="welcomeClose" class="secondary small" title="Hide these tips. You can bring them back from Settings.">Got it</button></div>
+      <ol>
+        <li><b>Pick your sites.</b> Only GovDeals is on at first. Turn on the others you use in <a href="#settings">Settings</a>, or tap <b>+ Add</b> next to a site on <a href="#search">Search all sites</a>.</li>
+        <li><b>No account needed to search.</b> GavelHawk reads public listings while you're logged out. You only need an account on a site to bid there.</li>
+        <li><b>Set your home ZIP and travel distance</b> in <a href="#settings">Settings</a> so miles and pickup filters work.</li>
+        <li><b>Search, then save it.</b> Type what you want on <a href="#search">Search all sites</a>, filter the list, hide what you don't want, and press <b>Save this search</b> to get alerts for new items.</li>
+        <li><b>Bid.</b> GavelHawk bids on GovDeals, and on GSA Auctions, BidSpotter and Public Surplus once you tick them in <a href="#settings">Settings</a> &gt; Bidding. Every bid asks you to confirm. Be logged in to the site and keep Chrome open when a timed bid fires. Other sites are track only: open the lot and bid there.</li>
+      </ol>
+    </div>
+    <section id="auctions">
+      <h2>Auctions</h2>
+      <div id="stats" class="stats"></div>
+      <div id="budgetLine" class="budgetline"></div>
+      <div id="views" class="views"></div>
+      <div class="toolbar">
+        <input id="q" type="search" placeholder="Search title, notes, tags, location…" autocomplete="off">
+        <button id="exportCsv" class="secondary small">Export CSV</button>
+        <button id="exportJson" class="secondary small">Export JSON</button>
+        <span id="count" class="hint"></span>
+      </div>
+      <details class="filterbox" open><summary>Filters</summary><div id="filters"></div></details>
+      <div class="table-wrap"><table>
+        <thead><tr>
+          <th data-sort="site">Site</th><th data-sort="title">Title</th><th data-sort="status">Status</th>
+          <th data-sort="price">Price</th><th>True cost</th><th data-sort="myMaxBid">My max bid</th>
+          <th data-sort="finalPrice">Final price</th><th data-sort="endsAt">Ends</th>
+          <th data-sort="location">Location</th><th data-sort="miles">Miles</th><th>Tags</th><th></th>
+        </tr></thead>
+        <tbody id="auctionRows"></tbody>
+      </table></div>
+      <p><button id="more" class="secondary" hidden>Show 300 more</button></p>
+    </section>
+
+    <section id="search">
+      <h2>Search all your sites</h2>
+      <form id="xForm" class="inline">
+        <input id="xQ" type="search" placeholder="What are you looking for? e.g. pickup truck" required autocomplete="off">
+        <button id="xGo">Search</button>
+        <button type="button" id="xTabs" class="secondary">Open in tabs</button>
+        <button type="button" id="xSave" class="secondary">Save this search</button>
+      </form>
+      <div id="xNudge" class="nudge" hidden></div>
+      <div id="xSites" class="xsites"></div>
+      <div id="xOff" class="xsites off" hidden></div>
+      <p class="hint" id="xHint">Turn sites on in <a href="#settings">Settings</a>. Sites marked <i>in a tab</i> are read in a hidden tab that closes by itself; sites marked <i>you look</i> open in a normal tab because their terms bar automated reading.</p>
+      <details class="filterbox" open><summary>Filters</summary>
+        <div class="franges" id="xFilters">
+          <label>Price $ <input id="xPmin" type="number" min="0" placeholder="min"> – <input id="xPmax" type="number" min="0" placeholder="max"></label>
+          <label>Ends within <input id="xEnds" type="number" min="1" placeholder="any"> hours</label>
+          <label title="Distance from the home ZIP in Settings, by road (straight line × 1.2)">Max miles <input id="xMiles" type="number" min="0" placeholder="any"></label>
+          <label class="check" title="Some lots don't say where they are, or say it in a way GavelHawk can't place. Tick this to drop them when Max miles is set.">
+            <input id="xNoMiles" type="checkbox"> Hide unknown distance</label>
+          <label>Site <select id="xSite"><option value="">All</option></select></label>
+          <label>Sort <select id="xSort">
+            <option value="ending">Ending soonest</option><option value="priceLow">Price, low to high</option>
+            <option value="priceHigh">Price, high to low</option><option value="nearest">Nearest</option><option value="site">Site</option>
+          </select></label>
+          <label class="check"><input id="xStrict" type="checkbox" checked> Every word in the title</label>
+          <label class="check"><input id="xPickup" type="checkbox"> Hide pickup-only</label>
+          <label class="check"><input id="xShowHidden" type="checkbox"> Show hidden</label>
+        </div>
+      </details>
+      <div class="toolbar"><span id="xCount" class="hint"></span></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Site</th><th>Title</th><th>Price</th><th>True cost</th><th>Ends</th><th>Location</th><th>Miles</th><th></th></tr></thead>
+        <tbody id="xRows"></tbody>
+      </table></div>
+      <details class="filterbox"><summary>Hidden items (<span id="xHiddenN">0</span>)</summary><div id="xHiddenList" class="cards"></div></details>
+    </section>
+
+    <section id="searches">
+      <h2>Saved searches</h2>
+      <p class="hint">Save a search from <a href="#search">Search all sites</a> to check every site at once, or click <b>Save this search</b> in the GavelHawk bar on a site's results page, or paste a results URL here. Checks run in the background; sites whose terms bar that are skipped.</p>
+      <form id="searchForm" class="inline">
+        <input id="sName" placeholder="Name, e.g. Pickups under $5k" required>
+        <input id="sUrl" placeholder="Search results URL from one site" required>
+        <input id="sMax" type="number" min="0" placeholder="Max $ (optional)">
+        <button>Save</button>
+      </form>
+      <div id="searchList" class="cards"></div>
+    </section>
+
+    <section id="bids">
+      <h2>Scheduled bids</h2>
+      <p class="hint">GavelHawk bids on GovDeals, and on GSA Auctions, BidSpotter and Public Surplus once you turn them on in Settings &gt; Bidding. BidSpotter and Public Surplus take Bid now only (their terms). Every bid asks you to confirm first. Chrome must be open and you must be signed in to the site when a bid fires.</p>
+      <form id="bidForm" class="inline">
+        <input id="bUrl" placeholder="Listing URL" required>
+        <input id="bAmt" type="number" min="1" placeholder="Bid $" required>
+        <select id="bHow" title="When to bid">
+          <option value="snipe">Seconds before close</option>
+          <option value="at">At a set time</option>
+          <option value="now">Now</option>
+        </select>
+        <input id="bLead" type="number" min="3" max="60" value="8" title="Seconds before close">
+        <input id="bWhen" type="datetime-local" hidden>
+        <label class="check"><input id="bDry" type="checkbox"> Practice run (clicks nothing)</label>
+        <button id="bGo">Schedule</button>
+      </form>
+      <p id="bCost" class="hint"></p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Listing</th><th>Amount</th><th>Fires at</th><th></th></tr></thead>
+        <tbody id="bidRows"></tbody>
+      </table></div>
+      <h3>Last bid or practice run</h3>
+      <div id="lastBid" class="card"><p class="hint">Nothing yet.</p></div>
+    </section>
+
+    <section id="pickups">
+      <h2>Pickups</h2>
+      <p class="hint">Auctions you won that still need collecting, soonest deadline first. Wins near each other are grouped into one trip. GavelHawk reads a removal or pickup deadline from the listing when the page shows one; check it there, or type your own. <b>Export calendar</b> gives a file your calendar app can import, with an all-day event on each deadline and a reminder the day before.</p>
+      <div class="actions"><button id="pickupIcs" class="secondary">Export calendar (.ics)</button> <span id="pickupCount" class="hint"></span></div>
+      <div id="pickupList"></div>
+    </section>
+
+    <section id="comps">
+      <h2>Past closes</h2>
+      <p class="hint">What lots went for when they closed, so you know a fair max bid. GavelHawk saves a closing price when an auction it was following (watched or bid on) ends, or when you read a Won/Lost account page. It only knows lots it followed to the end, so the list grows as you use it. The listing panel shows the closest matches for each lot.</p>
+      <form id="compForm" class="inline">
+        <input id="compQ" type="search" placeholder="Words from a title, e.g. ford f-150 4x4" autocomplete="off">
+        <button>Find similar closes</button>
+      </form>
+      <div id="compResult"></div>
+      <h3>Every saved close <span id="compCount" class="hint"></span></h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Title</th><th>Site</th><th>Closed for</th><th>Closed</th><th></th></tr></thead>
+        <tbody id="compRows"></tbody>
+      </table></div>
+    </section>
+
+    <section id="notes">
+      <h2>Notes</h2>
+      <p class="hint">Notes you type in the GavelHawk panel on a listing. They also show on search results.</p>
+      <div id="noteList" class="cards"></div>
+    </section>
+
+    <section id="settings">
+      <h2>Settings</h2>
+      <h3>Your auction sites</h3>
+      <p class="hint">Turn on the sites you use. Only these get the GavelHawk panel, background checks and Search all sites. Changes save right away. You don't need an account on a site to search it; you only need one to bid there.</p>
+      <div id="siteList" class="sitelist"></div>
+      <h3>Bidding</h3>
+      <p class="hint">GavelHawk can bid on these sites, but their bid steps have only been read on signed-out pages and tried on fake pages. Turn one on to let GavelHawk bid there. Then do a practice run, and one small real bid you pick, before you count on it. Sites not listed here are track only: their terms ban bots and automated access, or (GovDeals) bidding is already on.</p>
+      <div id="bidSiteList" class="sitelist"></div>
+      <h3>Cost and alerts</h3>
+      <form id="settingsForm" class="grid">
+        <label>Home ZIP <input name="homeZip" pattern="\d{5}" placeholder="5-digit ZIP" title="Where you pick up from. Leave blank and GavelHawk shows no miles."></label>
+        <label>Max distance (miles) <input name="maxMiles" type="number" min="1" required></label>
+        <label>Buyer's premium % <input name="buyerPremiumPct" type="number" step="0.1" min="0"></label>
+        <label>Sales tax % <input name="salesTaxPct" type="number" step="0.1" min="0"></label>
+        <label>Check every (minutes) <input name="pollMinutes" type="number" min="5"></label>
+        <label class="check"><input name="hideTooFar" type="checkbox"> Hide listings past max distance</label>
+        <label class="check"><input name="hidePickupOnly" type="checkbox"> Hide pickup-only listings</label>
+        <label class="check"><input name="notifyOutbid" type="checkbox"> Notify when outbid</label>
+        <label class="check"><input name="notifyEnding" type="checkbox"> Notify when ending soon</label>
+        <label class="check"><input name="notifyWon" type="checkbox"> Notify when won</label>
+        <label class="check"><input name="notifyLost" type="checkbox"> Notify when lost</label>
+        <label>Budget: most I'll have on open bids, all sites ($, 0 = no limit) <input name="budgetCap" type="number" step="1" min="0"></label>
+        <label>Group pickups within (miles) <input name="pickupGroupMiles" type="number" step="1" min="1"></label>
+        <label class="wide">Your uShip tracking link (from uShip's affiliate program; empty = no button) <input name="ushipLink" type="url" placeholder="https://www.uship.com/..."></label>
+        <label class="check"><input name="showShipQuote" type="checkbox"> Show uShip shipping-quote links (listing button and the sponsor line on GavelHawk pages)</label>
+        <label class="check"><input name="notifyNewMatches" type="checkbox"> Notify about new lots in saved searches</label>
+        <label>Gas price ($/gal, 0 = leave gas out) <input name="gasPrice" type="number" step="0.01" min="0"></label>
+        <label>Your vehicle's MPG <input name="gasMpg" type="number" step="0.1" min="1"></label>
+        <label class="check"><input name="gasRoundTrip" type="checkbox"> Count gas both ways (round trip)</label>
+        <div class="actions"><button>Save settings</button> <span id="saved" class="hint"></span></div>
+      </form>
+      <p class="hint">Buyer's premium varies by seller, so check the listing. Distance is estimated from ZIP codes (straight line × 1.2). True cost adds pickup gas only after you set a gas price: miles × 2 (round trip) ÷ MPG × gas price. It's a rough guess that leaves out tolls, rental trucks and your time.</p>
+      <p class="hint">Once a link is set, GavelHawk shows a shipping-quote button on listings and pickups, and a "Sponsored" uShip line at the top of the dashboard and in the popup. Each opens uShip only when you click it and is marked as an affiliate link, and a Chrome Web Store listing has to say so too. It never shows on Municibid or LiveAuctioneers listings, whose terms bar sending their users to other services.</p>
+      <hr>
+      <div class="actions">
+        <button id="export" class="secondary">Export data</button>
+        <label class="secondary filebtn">Import data <input id="import" type="file" accept="application/json" hidden></label>
+        <button id="exportCsvAll" class="secondary">Export all as CSV</button>
+        <label class="secondary filebtn">Import CSV <input id="importCsv" type="file" accept=".csv,text/csv" hidden></label>
+        <button id="showTips" class="secondary">Show getting-started tips</button>
+      </div>
+    </section>
+  </main>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+// Shared helpers. Plain script (no import/export) so it works both as a
+// content script and as a side-effect import in module pages.
+(function () {
+  const DEFAULT_SETTINGS = {
+    homeZip: "",             // where you pick up from; blank until you set it (no miles until then)
+    maxMiles: 80,            // furthest you'll drive for pickup
+    buyerPremiumPct: 10,     // varies by seller, check each listing
+    salesTaxPct: 0,          // set to your local rate in Settings (0 until you do)
+    pollMinutes: 30,         // how often to check watchlist and searches
+    hideTooFar: true,        // filter: hide listings past maxMiles
+    hideOverMax: false,      // filter: hide listings past a search's max price
+    hidePickupOnly: false,   // filter: hide "pickup only" listings
+    notifyOutbid: true,      // notifications, each one can be turned off (M3.5)
+    notifyEnding: true,
+    notifyWon: true,
+    notifyLost: true,
+    notifyNewMatches: true,  // saved searches: notify on new lots (each search can also be muted)
+    // Pickup gas in true cost. Off until you set a gas price (0 = off).
+    gasPrice: 0,             // $ per gallon
+    gasMpg: 25,              // your vehicle's miles per gallon (with the trailer, if you tow)
+    gasRoundTrip: true,      // count the drive home too
+    budgetCap: 0,            // $ limit on all open bids across sites (0 = no limit)
+    pickupGroupMiles: 25,    // pickup planner: wins this close together make one trip
+    // uShip shipping quotes (M10.6): your uShip tracking link from its affiliate
+    // program. Empty = no button. Must be an https link on uship.com.
+    ushipLink: "",
+    showShipQuote: true,     // show the "Get a shipping quote" button when a link is set
+    // Auction sites you use (Dashboard -> Settings). Only these get the panel,
+    // background checks and cross-site search. New installs start with GovDeals;
+    // an update also turns on every site you already have auctions from.
+    enabledSites: ["govdeals"],
+    // Sites whose bid flow hasn't been checked on a live signed-in page yet
+    // (GSA Auctions, BidSpotter, Public Surplus). GavelHawk only bids there
+    // once you tick the site under Dashboard -> Settings -> Bidding (M9).
+    bidSites: []
+  };
+
+  // Defaults filled in, and only known keys kept: settings saved by an older
+  // version may carry keys that were removed later (e.g. the per-mile cost
+  // settings dropped in M1.2). Those are ignored and vanish on the next save.
+  function cleanSettings(saved) {
+    const s = { ...DEFAULT_SETTINGS };
+    for (const k of Object.keys(DEFAULT_SETTINGS)) if (saved && saved[k] !== undefined) s[k] = saved[k];
+    s.enabledSites = Array.isArray(s.enabledSites) ? [...new Set(s.enabledSites.map(String))] : [...DEFAULT_SETTINGS.enabledSites];
+    s.bidSites = Array.isArray(s.bidSites) ? [...new Set(s.bidSites.map(String))] : [];
+    s.ushipLink = ushipOk(s.ushipLink) ? String(s.ushipLink).trim() : "";
+    return s;
+  }
+
+  // Only an https link on uship.com (or a subdomain), with nothing odd in it.
+  function ushipOk(link) {
+    try {
+      const u = new URL(String(link || "").trim());
+      return u.protocol === "https:" && /(^|\.)uship\.com$/i.test(u.hostname) && !u.username && !u.password && !u.port;
+    } catch { return false; }
+  }
+  // Sites whose terms bar sending their users elsewhere or commercial reuse of
+  // their pages: no shipping-quote button on their listings (see the ads doc).
+  const NO_AFFILIATE = new Set(["municibid", "liveauctioneers"]);
+  // The shipping-quote link to show, or null. siteId: the page's site, if any.
+  function shipQuoteLink(s, siteId) {
+    if (!s || s.showShipQuote === false || !ushipOk(s.ushipLink)) return null;
+    if (siteId && NO_AFFILIATE.has(siteId)) return null;
+    return String(s.ushipLink).trim();
+  }
+
+  async function getSettings() {
+    const { settings } = await chrome.storage.local.get("settings");
+    return cleanSettings(settings);
+  }
+
+  // Gas to drive to the pickup: miles (one way) -> { gas, tripMiles } or null when
+  // gas is off (no gas price set), the distance is unknown or mpg is missing.
+  function gasCost(miles, s) {
+    const price = +s?.gasPrice, mpg = +s?.gasMpg;
+    if (miles == null || isNaN(+miles) || !(price > 0) || !(mpg > 0)) return null;
+    const tripMiles = +miles * (s.gasRoundTrip === false ? 1 : 2);
+    return { gas: (tripMiles / mpg) * price, tripMiles };
+  }
+
+  // True cost = bid + buyer's premium + sales tax (on bid + premium), plus pickup
+  // gas when you pass the listing's miles and have set a gas price.
+  function trueCost(price, s, miles) {
+    const premium = price * (s.buyerPremiumPct / 100);
+    const tax = (price + premium) * (s.salesTaxPct / 100);
+    const out = { price, premium, tax, total: price + premium + tax };
+    const g = miles === undefined ? null : gasCost(miles, s);
+    if (g) { out.gas = g.gas; out.tripMiles = g.tripMiles; out.total += g.gas; }
+    return out;
+  }
+
+  // cur: the listing's currency code. US dollars show as "$"; anything else
+  // shows its code ("CAD 5,500"), so a Canadian lot never reads as US dollars.
+  const money = (n, cur) =>
+    n == null || isNaN(n) ? "—"
+      : (!cur || cur === "USD" ? "$" : cur + " ") + n.toLocaleString(undefined, { maximumFractionDigits: 0 });
+
+  // One line for "what this bid really costs", e.g. under a bid box.
+  // c is trueCost() output (+ premiumPct/salesTaxPct when known).
+  function costLine(c, cur) {
+    if (!c || !(c.price > 0)) return "";
+    const parts = [`premium ${money(c.premium, cur)}`, `tax ${money(c.tax, cur)}`];
+    if (c.gas != null) parts.push(`gas ${money(c.gas)} (${Math.round(c.tripMiles)} mi)`);
+    return `A ${money(c.price, cur)} bid really costs ${money(c.total, cur)}: ${parts.join(", ")}.`;
+  }
+
+  function timeLeft(endsAt) {
+    if (!endsAt) return "—";
+    const ms = endsAt - Date.now();
+    if (ms <= 0) return "Ended";
+    const m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+    return d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}m` : `${m}m`;
+  }
+
+  // Storage key of a listing: the site adapter's key (GovDeals: "<account>-<asset>"),
+  // else the URL without its query. Needs src/sites/registry.js + adapters loaded.
+  function listingKey(url) {
+    const s = globalThis.GHSites && GHSites.forUrl(url);
+    return (s && s.listingKey(url)) || String(url).split("?")[0];
+  }
+
+  const STATES = { alabama: "al", alaska: "ak", arizona: "az", arkansas: "ar", california: "ca", colorado: "co",
+    connecticut: "ct", delaware: "de", "district of columbia": "dc", florida: "fl", georgia: "ga", hawaii: "hi",
+    idaho: "id", illinois: "il", indiana: "in", iowa: "ia", kansas: "ks", kentucky: "ky", louisiana: "la",
+    maine: "me", maryland: "md", massachusetts: "ma", michigan: "mi", minnesota: "mn", mississippi: "ms",
+    missouri: "mo", montana: "mt", nebraska: "ne", nevada: "nv", "new hampshire": "nh", "new jersey": "nj",
+    "new mexico": "nm", "new york": "ny", "north carolina": "nc", "north dakota": "nd", ohio: "oh", oklahoma: "ok",
+    oregon: "or", pennsylvania: "pa", "rhode island": "ri", "south carolina": "sc", "south dakota": "sd",
+    tennessee: "tn", texas: "tx", utah: "ut", vermont: "vt", virginia: "va", washington: "wa",
+    "west virginia": "wv", wisconsin: "wi", wyoming: "wy", "puerto rico": "pr" };
+
+  // Location text as sites write it -> zippopotam.us lookup path ("34951" or "fl/fort%20pierce").
+  // Handles "Fort Pierce, FL", "Fort Pierce, FL 34950", "Location: Orlando, Florida, USA",
+  // "123 Main St, Tampa, FL", "Tampa FL", "TAMPA, FL (Hillsborough County)". A ZIP wins when present.
+  function placePath(place) {
+    let p = String(place || "").replace(/\s+/g, " ").trim();
+    if (!p) return null;
+    const zip = p.match(/\b(\d{5})(?:-\d{4})?\b/);
+    if (zip) return zip[1];
+    p = p.replace(/\([^)]*\)/g, " ").replace(/^[^:]{0,30}:\s*/, "")      // "(County)", "Location:" labels
+      .replace(/,?\s*(usa|us|united states( of america)?)\.?\s*$/i, "").trim();
+    const stateOf = (w) => { const x = String(w || "").toLowerCase().replace(/\./g, "").trim(); return STATES[x] || (/^[a-z]{2}$/.test(x) && Object.values(STATES).includes(x) ? x : null); };
+    const parts = p.split(",").map((x) => x.trim()).filter(Boolean);
+    // Right to left: the first part that is a state; the city is the part before it.
+    // A state part may trail extra words: "FL - Duval County", "New York 10001".
+    const stateLead = (part) => { const w = part.split(/[\s\-–]+/).filter(Boolean); return stateOf(part) || stateOf(w.slice(0, 2).join(" ")) || stateOf(w[0]); };
+    for (let i = parts.length - 1; i >= 1; i--) {
+      const st = stateLead(parts[i]);
+      if (st) return cityPath(st, parts[i - 1]);
+    }
+    // No comma before the state: "Tampa FL", "Port St. Lucie Florida", "Fort Pierce, St. Lucie County FL".
+    const last = parts[parts.length - 1] || "";
+    for (const name of Object.keys(STATES).filter((n) => n.includes(" "))) {
+      if (last.toLowerCase().endsWith(" " + name)) return cityPath(STATES[name], last.slice(0, -name.length - 1));
+    }
+    const m = last.match(/^(.*\S)\s+([A-Za-z.]+)$/);
+    if (m && stateOf(m[2])) return cityPath(stateOf(m[2]), m[1]);
+    return null;
+  }
+  function cityPath(st, city) {
+    const c = String(city || "").replace(/\b(county|parish)\b.*$/i, "").replace(/\./g, "").replace(/[^A-Za-z '-]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    return c && /[a-z]/.test(c) ? `${st}/${encodeURIComponent(c)}` : null;
+  }
+
+  // Place -> lat/lon with a local cache, then straight-line miles.
+  const latLonMemo = new Map();   // path -> Promise, so parallel lookups share one request
+  function placeLatLon(place) {
+    const path = placePath(place);
+    if (!path) return Promise.resolve(null);
+    if (!latLonMemo.has(path)) latLonMemo.set(path, lookupLatLon(path));
+    return latLonMemo.get(path);
+  }
+  async function lookupLatLon(path) {
+    const { zipCache = {} } = await chrome.storage.local.get("zipCache");
+    if (zipCache[path]) return zipCache[path];
+    // "Port St. Lucie" only resolves as "Port Saint Lucie", so try a spelled-out form too.
+    const long = { st: "saint", ft: "fort", mt: "mount" };
+    const spelled = path.replace(/(\/|%20)(st|ft|mt)(\.|%2E)?(?=%20)/gi, (_, pre, w) => pre + long[w.toLowerCase()]);
+    for (const tryPath of [...new Set([path, spelled])]) {
+      try {
+        const r = await fetch(`https://api.zippopotam.us/us/${tryPath}`);
+        if (!r.ok) continue;
+        const p = (await r.json()).places[0];
+        const ll = { lat: +p.latitude, lon: +p.longitude };
+        const { zipCache: cur = {} } = await chrome.storage.local.get("zipCache");   // re-read: others may have written
+        cur[path] = ll;
+        await chrome.storage.local.set({ zipCache: cur });
+        return ll;
+      } catch {}
+    }
+    latLonMemo.delete(path);   // not found or offline: allow a later retry
+    return null;
+  }
+
+  // Each argument is a ZIP or a "City, State" string.
+  async function milesBetween(placeA, placeB) {
+    const [a, b] = await Promise.all([placeLatLon(placeA), placeLatLon(placeB)]);
+    if (!a || !b) return null;
+    const R = 3958.8, rad = (x) => (x * Math.PI) / 180;
+    const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+    // Roads are longer than a straight line; 1.2 is a common rule of thumb.
+    return Math.round(2 * R * Math.asin(Math.sqrt(h)) * 1.2);
+  }
+
+  // Is this site turned on in Settings? (site id, settings from getSettings)
+  const siteEnabled = (id, s) => !!id && (s?.enabledSites || DEFAULT_SETTINGS.enabledSites).includes(id);
+
+  globalThis.GH = { placePath, gasCost, placeLatLon, ushipOk, shipQuoteLink, NO_AFFILIATE, siteEnabled, DEFAULT_SETTINGS, cleanSettings, getSettings, trueCost, costLine, money, timeLeft, listingKey, milesBetween };
+})();
+
+</script>
+  <script>
+// uShip sponsor slot on GavelHawk's own pages (M10.6): the dashboard (every
+// tab) and the popup. Static text and one link packed in the extension: no ad
+// scripts, nothing loaded from elsewhere, nothing sent anywhere until you click.
+// Shown only when a uShip tracking link is set in Settings and "Show uShip
+// shipping-quote links" is on; labelled as an affiliate link.
+// Needs src/shared/cost.js (GH) loaded first. Plain script.
+(function () {
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+  function html(link) {
+    return `<span class="gh-sp-tag">Sponsored</span> Won something you can't haul home?
+      <a href="${esc(link)}" target="_blank" rel="noopener sponsored">Get a shipping quote on uShip</a>
+      <span class="gh-sp-note">Affiliate link: GavelHawk may earn a commission. Hide it in Settings.</span>`;
+  }
+  async function render() {
+    const el = document.querySelector("#gh-sponsor");
+    if (!el || !globalThis.GH) return;
+    const link = GH.shipQuoteLink(await GH.getSettings());
+    if (link) el.removeAttribute("hidden"); else el.setAttribute("hidden", "");
+    el.innerHTML = link ? html(link) : "";
+  }
+  render();
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.settings) render(); });
+  globalThis.GHSponsor = { render, html };
+})();
+
+</script>
+  <script>
+// Site registry and parsing helpers shared by every site adapter.
+// Plain script (no import/export): loaded as a content script, imported for
+// side effects by the background module, and script-tagged in extension pages.
+// See src/sites/adapter-contract.md.
+(function () {
+  if (globalThis.GHSites) return;
+  const sites = new Map();
+
+  const REQUIRED = ["id", "name", "matches", "isListingUrl", "listingKey"];
+  function register(a) {
+    for (const k of REQUIRED) if (a[k] == null) throw new Error(`GavelHawk adapter missing "${k}"`);
+    if (!/^[a-z0-9-]+$/.test(a.id)) throw new Error(`GavelHawk adapter id "${a.id}" must be lowercase letters/digits`);
+    sites.set(a.id, { capabilities: {}, ...a });
+  }
+  const all = () => [...sites.values()];
+  const byId = (id) => sites.get(id) || null;
+  const forUrl = (url) => { try { return all().find((s) => s.matches(String(url))) || null; } catch { return null; } };
+  // "<site>:<key>", the id of an auction record.
+  function recordId(url) {
+    const s = forUrl(url);
+    const k = s && s.listingKey(url);
+    return s && k ? `${s.id}:${k}` : null;
+  }
+  const isListingUrl = (url) => !!forUrl(url)?.isListingUrl(url);
+  // Capability of the site behind a URL: "bid", "snipe", "alerts", "track"...
+  // Off unless the adapter turns it on.
+  const can = (url, cap) => !!forUrl(url)?.capabilities?.[cap];
+  // Bidding from GavelHawk (M9). kind: "now" (one bid, placed right away),
+  // "at" (at a set time) or "snipe" (N seconds before close).
+  // capabilities.bid: true = flow checked live; "unverified" = built from the
+  //   site's logged-out page and fake pages only, so it stays off until the
+  //   owner ticks the site under Settings > Bidding (settings.bidSites).
+  // capabilities.at: set-time bids (defaults to on for a checked site).
+  // capabilities.snipe: seconds-before-close bids.
+  // Each site's terms decide which kinds it gets (see its adapter's bidTerms).
+  const BID_KINDS = ["now", "at", "snipe"];
+  function canBid(siteOrUrl, kind = "now", settings = null) {
+    const s = typeof siteOrUrl === "object" && siteOrUrl ? siteOrUrl : (byId(siteOrUrl) || forUrl(siteOrUrl));
+    const c = (s && s.capabilities) || {};
+    if (!c.bid || !BID_KINDS.includes(kind)) return false;
+    if (c.bid !== true && !((settings && settings.bidSites) || []).includes(s.id)) return false;
+    if (kind === "snipe") return !!c.snipe;
+    if (kind === "at") return c.at != null ? !!c.at : c.bid === true;
+    return true;
+  }
+  // Which bid kinds a site offers at all, ignoring the owner's switch.
+  const bidKinds = (siteOrId) => {
+    const s = typeof siteOrId === "object" && siteOrId ? siteOrId : byId(siteOrId);
+    return s ? BID_KINDS.filter((k) => canBid(s, k, { bidSites: [s.id] })) : [];
+  };
+  // Cross-site search (adapter.search = { url: "...{q}...", mode }).
+  //   mode "fetch":   the page's own HTML holds the results; the background
+  //                   fetches it (no tab) and parses it in the offscreen page.
+  //   mode "tab":     a JavaScript app; read in a hidden tab that closes after.
+  //   mode "visible": the site's terms bar automated reading; open a tab the
+  //                   user can see, only when they press Search, and leave it open.
+  // No search (or no url) means the dashboard links to the site's own search.
+  const SEARCH_MODES = ["fetch", "tab", "visible"];
+  function searchUrl(idOrSite, q) {
+    const s = typeof idOrSite === "string" ? byId(idOrSite) : idOrSite;
+    if (!s || !s.search || !s.search.url) return null;
+    return s.search.url.replace(/\{q\}/g, encodeURIComponent(String(q || "").trim()));
+  }
+  const searchMode = (idOrSite) => {
+    const s = typeof idOrSite === "string" ? byId(idOrSite) : idOrSite;
+    const m = s && s.search && s.search.url && s.search.mode;
+    return SEARCH_MODES.includes(m) ? m : null;
+  };
+
+  // ---------- parsing helpers for adapters ----------
+  const text = (el) => (el ? el.innerText || el.textContent || "" : "").trim();
+  const num = (s) => { const m = String(s).replace(/,/g, "").match(/\$?\s*(\d+(\.\d+)?)/); return m ? +m[1] : null; };
+  const zipIn = (s) => (String(s).match(/\b(\d{5})(?:-\d{4})?\b/) || [])[1] || null;
+  const isVisible = (el) => !!(el && (el.offsetParent || el.getClientRects().length));
+
+  // The text that sits next to a label like "Current Bid".
+  function byLabel(patterns, root = document) {
+    const els = root.querySelectorAll("dt, th, label, span, div, p, strong, b, h3, h4, h5, li");
+    for (const pat of patterns) {           // patterns are in priority order
+      for (const el of els) {
+        const t = text(el);
+        if (t.length > 60 || !pat.test(t)) continue;
+        // Use the innermost element holding the label, not its wrappers.
+        if ([...el.children].some((c) => pat.test(text(c)))) continue;
+        const after = t.replace(new RegExp("^.*?" + pat.source + "\\s*:?", "i"), "").trim();
+        if (after) return after;
+        const sib = el.nextElementSibling;
+        if (sib && text(sib)) return text(sib);
+        const parentText = text(el.parentElement);
+        if (parentText.length < 200) {
+          const rest = parentText.replace(t, "").trim();
+          if (rest) return rest;
+        }
+      }
+    }
+    return null;
+  }
+  function pageHas(patterns) {
+    const body = document.body ? document.body.innerText : "";
+    return patterns.some((p) => p.test(body));
+  }
+
+  globalThis.GHSites = { register, all, byId, forUrl, recordId, isListingUrl, can, canBid, bidKinds, BID_KINDS, searchUrl, searchMode, SEARCH_MODES };
+  globalThis.GHParseUtil = { text, num, zipIn, isVisible, byLabel, pageHas };
+})();
+
+</script>
+  <!-- gh:sites -->
+  <script>
+// Shared parsing kit for site adapters (M5/M6). Plain script, loaded after
+// registry.js and before any adapter. A "kit" adapter only has to give its
+// URL rules and, where known, exact selectors; reading falls back through
+// exact selectors -> schema.org JSON-LD -> label text ("Current Bid: $40")
+// -> page meta tags. A missing field stays null: never guess.
+// Contract: src/sites/adapter-contract.md ("Kit adapters").
+(function () {
+  if (globalThis.GHGeneric) return;
+  const { text, num, zipIn, pageHas } = GHParseUtil;
+
+  // ---------- dates ----------
+  const TZ = { EST: "-0500", EDT: "-0400", CST: "-0600", CDT: "-0500", MST: "-0700", MDT: "-0600",
+    PST: "-0800", PDT: "-0700", AKST: "-0900", AKDT: "-0800", HST: "-1000",
+    UTC: "+0000", GMT: "+0000", BST: "+0100", CET: "+0100", CEST: "+0200",
+    AEST: "+1000", AEDT: "+1100" };
+  // "ET", "Central", "Pacific Time" name no season, so their offset depends
+  // on the date: standard offset in hours, then US daylight time is applied.
+  const US_ZONE = { ET: -5, EASTERN: -5, CT: -6, CENTRAL: -6, MT: -7, MOUNTAIN: -7, PT: -8, PACIFIC: -8 };
+  const UNIT = { d: 864e5, h: 36e5, m: 6e4, s: 1e3 };
+  const MONTH = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b/i;
+
+  // US daylight time: second Sunday of March 2 AM to first Sunday of November 2 AM, local.
+  function usDst(localMs) {
+    const d = new Date(localMs), y = d.getUTCFullYear();
+    const sunday = (m, nth) => { const first = new Date(Date.UTC(y, m, 1)).getUTCDay(); return 1 + ((7 - first) % 7) + 7 * (nth - 1); };
+    const start = Date.UTC(y, 2, sunday(2, 2), 2), end = Date.UTC(y, 10, sunday(10, 1), 2);
+    return localMs >= start && localMs < end;
+  }
+  function absolute(t) {
+    const m = t.match(/^(.*\S)\s+([A-Za-z]{1,9})(?:\s+time)?\.?$/i);
+    const zone = m && m[2].toUpperCase();
+    if (zone && US_ZONE[zone] != null) {
+      const local = Date.parse(m[1] + " GMT+0000");   // wall-clock time read as UTC
+      if (isNaN(local)) return null;
+      const off = US_ZONE[zone] + (usDst(local) ? 1 : 0);
+      return local - off * 36e5;
+    }
+    if (zone && TZ[zone]) t = m[1] + " GMT" + TZ[zone];
+    const ms = Date.parse(t);
+    return isNaN(ms) ? null : ms;
+  }
+
+  // Absolute times ("Wednesday, January 24, 2024 10:17 AM ET",
+  // "21h50m(Nov 21, 2026 12:22 PM EST)", "Saturday, December 19 | 8:00 AM Eastern",
+  // ISO) or, with no date at all, a countdown ("2d 3h 15m", "1 day 4 hours")
+  // counted from now. Countdowns are only good to the smallest unit shown.
+  // A date with no year is taken as the next such date (sites show this year's).
+  function parseWhen(s, now = Date.now()) {
+    if (s == null || s === "") return null;
+    if (typeof s === "number") return s > 1e12 ? s : s * 1000;
+    let t = String(s).replace(/\s+/g, " ").trim();
+    const par = t.match(/\(([^)]*\d{4}[^)]*)\)/);
+    if (par) t = par[1].trim();
+    if (/^\d{4}-\d{2}-\d{2}T/.test(t)) { const ms = Date.parse(t); return isNaN(ms) ? null : ms; }
+    const hasYear = /\b\d{4}\b/.test(t);
+    if (hasYear || MONTH.test(t)) {
+      const mi = t.search(MONTH);
+      if (mi > 0) t = t.slice(mi);            // drop "Ends:", "Saturday," and the like before the month
+      t = t.replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/i, "")
+        .replace(/(\d)(st|nd|rd|th)\b/gi, "$1").replace(/\s+at\s+/i, " ").replace(/[()|]/g, " ")
+        .replace(/\s+/g, " ").trim();
+      if (hasYear) return absolute(t);
+      // no year: put this year in after "Dec 16", and roll to next year if that is long past
+      const y = new Date(now).getUTCFullYear();
+      const withYear = (yr) => t.replace(MONTH, (md) => md.replace(/\.$/, "") + ", " + yr);
+      let ms = absolute(withYear(y));
+      if (ms != null && ms < now - 180 * 864e5) ms = absolute(withYear(y + 1));
+      return ms;
+    }
+    let ms = 0, hit = false;
+    for (const [, n, u] of t.matchAll(/(\d+)\s*(d|days?|h|hrs?|hours?|m|mins?|minutes?|s|secs?|seconds?)\b/gi)) {
+      hit = true; ms += +n * UNIT[u[0].toLowerCase()];
+    }
+    // "03:14:22" style countdowns
+    if (!hit) { const c = t.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/); if (c) { hit = true; ms = ((+c[1] || 0) * 3600 + +c[2] * 60 + +c[3]) * 1000; } }
+    return hit ? now + ms : null;
+  }
+
+  // ---------- schema.org JSON-LD and meta tags ----------
+  function ldNodes(root = document) {
+    const out = [];
+    const walk = (n) => {
+      if (!n || typeof n !== "object") return;
+      if (Array.isArray(n)) { n.forEach(walk); return; }
+      out.push(n);
+      if (n["@graph"]) walk(n["@graph"]);
+    };
+    for (const s of root.querySelectorAll('script[type="application/ld+json"]')) {
+      try { walk(JSON.parse(s.textContent)); } catch { /* bad JSON on the page: skip */ }
+    }
+    return out;
+  }
+  const typeIs = (n, re) => [].concat(n["@type"] || []).some((t) => re.test(String(t)));
+  function fromLd(root) {
+    const nodes = ldNodes(root);
+    const p = nodes.find((n) => typeIs(n, /^(Product|IndividualProduct|Vehicle|Car|SaleEvent|Event)$/)) ||
+      nodes.find((n) => typeIs(n, /Offer$/));
+    if (!p) return {};
+    const offer = [].concat(p.offers || (typeIs(p, /Offer$/) ? p : []))[0] || {};
+    const spec = [].concat(offer.priceSpecification || [])[0] || {};
+    const price = offer.price ?? offer.lowPrice ?? spec.price;
+    const place = offer.availableAtOrFrom || p.location || null;
+    const addr = place && (place.address || place);
+    let location = null, zip = null;
+    if (addr && typeof addr === "object") {
+      location = [addr.addressLocality, addr.addressRegion].filter(Boolean).join(", ") || null;
+      zip = zipIn(addr.postalCode || "");
+    } else if (typeof addr === "string") { location = addr; zip = zipIn(addr); }
+    return {
+      title: p.name ? String(p.name) : null,
+      price: price != null ? num(String(price)) : null,
+      currency: offer.priceCurrency || spec.priceCurrency || null,
+      // availabilityEnds / endDate are close times; priceValidUntil is not.
+      endsAt: parseWhen(offer.availabilityEnds || p.endDate || null),
+      location, zip
+    };
+  }
+  const meta = (name) => {
+    const m = document.querySelector(`meta[property="${name}"]`) || document.querySelector(`meta[name="${name}"]`);
+    return m ? (m.getAttribute("content") || "").trim() || null : null;
+  };
+
+  // ---------- labels shared by most auction sites ----------
+  const LABELS = {
+    price: [/current\s*(high\s*)?bid/i, /high\s*bid/i, /winning\s*bid/i, /current\s*price/i, /final\s*(bid|price)/i,
+      /starting\s*bid/i, /opening\s*bid/i, /min(imum)?\s*bid/i],
+    endsAt: [/(auction\s*)?(closes?|closing)\s*(date|time|on|at)/i, /end(s|ing)?\s*(date|time|on|at)/i,
+      /auction\s*ends?/i, /\bends\s*in\b/i, /\bends\b/i, /time\s*(left|remaining)/i],
+    location: [/(item|pickup|property|lot|asset)\s*location/i, /located\s*in/i, /\blocation\b/i],
+    premium: [/buyer('|’)?s?\s*(premium|fee)/i],
+    highBidder: [/you\s*are\s*(the\s*)?(current\s*)?high(est)?\s*bidder/i, /you('|’)re\s*(the\s*)?(high(est)?\s*bidder|winning)/i],
+    pickupOnly: [/pick\s*-?\s*up\s*only/i, /no\s*shipping/i, /shipping\s+is\s+not\s+available/i, /local\s*pick\s*-?\s*up\s*only/i],
+    pickupBy: [/(removal|pick\s*-?\s*up)\s*(deadline|by|date|dates|period|window)/i, /must\s*be\s*(removed|picked\s*up)\s*(by|within)?/i,
+      /\bremoval\b/i]
+  };
+  // Last day to pick up (M10.5), from label text such as "Dec 28, 2026 - Dec 30,
+  // 2026 9 AM - 3 PM", "by January 5, 2027" or "within 5 business days" (counted
+  // from the close). Returns ms, or null when nothing reads as a date. A date
+  // before the close is no deadline.
+  function pickupDeadline(v, endsAt, now = Date.now()) {
+    const t = String(v || "").replace(/\s+/g, " ").trim();
+    if (!t) return null;
+    const within = t.match(/(\d{1,2})\s*(business|working)?\s*days?/i);
+    if (within && endsAt && !MONTH.test(t)) {
+      let n = +within[1], d = new Date(endsAt);
+      if (within[2]) { while (n > 0) { d = new Date(d.getTime() + 864e5); if (d.getDay() % 6) n--; } }
+      else d = new Date(d.getTime() + n * 864e5);
+      return d.getTime();
+    }
+    if (!MONTH.test(t) && !/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(t)) return null;
+    const parts = t.split(/\s+(?:-|–|—|to|through|thru|until)\s+/i);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      let ms = /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(p) && !MONTH.test(p) ? Date.parse(p.match(/\d{1,2}\/\d{1,2}\/\d{2,4}/)[0]) : parseWhen(p, now);
+      // "Dec 30, 2026 9 AM" may not parse whole: the date alone is enough.
+      if ((ms == null || isNaN(ms)) && MONTH.test(p)) {
+        const dm = p.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(st|nd|rd|th)?(,?\s+\d{4})?/i);
+        if (dm) ms = parseWhen(dm[0], now);
+      }
+      if (ms != null && !isNaN(ms) && (!endsAt || ms >= endsAt - 864e5)) return ms;
+    }
+    return null;
+  }
+  // The page's pickup deadline, by its labels (any site's page).
+  const pickupByOnPage = (endsAt, root = document) => label(LABELS.pickupBy, root, (v) => pickupDeadline(v, endsAt));
+  // "$40", "USD 40.00", "CA $40" and "310 USD" (BidSpotter puts the code after).
+  const MONEY = /(US\s?\$|CA\s?\$|C\$|A\$|\$|USD|CAD|£|€)\s*[\d,]+(\.\d+)?|[\d,]+(\.\d+)?\s*(USD|CAD|GBP|EUR|AUD)\b/;
+  const currencyOf = (s) => /CAD|CA\s?\$|C\$/.test(s) ? "CAD" : /£|GBP/.test(s) ? "GBP" : /€|EUR/.test(s) ? "EUR" :
+    /A\$|AUD/.test(s) ? "AUD" : null;
+  const priceOf = (s) => {
+    if (s == null || s === "") return null;
+    if (/^\s*free\s*$/i.test(s)) return 0;
+    const m = String(s).match(MONEY);
+    return m ? num(m[0].replace(/^[^\d$]*\$?|USD|CAD|GBP|EUR|AUD/g, "")) : num(s);
+  };
+  // Only a figure marked as money: "1 BID" or a lot number is no price.
+  const moneyIn = (s) => { const m = String(s || "").match(MONEY); return m ? priceOf(m[0]) : null; };
+  // Every value a label could point at, best first: text after the label in
+  // the same element ("Current Bid: $40"), the next element, the rest of the
+  // parent, then up to three wrappers out ("<div><strong>Current bid</strong>
+  // </div><div>310 USD</div>"), then table cells, which hold label and value
+  // apart. Same reading as GHParseUtil.byLabel, plus the wrapper walk.
+  function* candidates(pat, root) {
+    const strip = (t) => t.replace(new RegExp("^.*?" + pat.source + "\\s*:?", "i"), "").trim();
+    // a neighbour that is only the label again ("Ends in" twice) holds no value
+    const valueIn = (t) => !!t && !!t.replace(new RegExp(pat.source, "gi"), "").replace(/[\s:]/g, "");
+    const els = [...root.querySelectorAll("dt, th, label, span, div, p, strong, b, h3, h4, h5, h6, li")];
+    const hits = els.filter((el) => { const t = text(el); return t.length <= 60 && pat.test(t) && ![...el.children].some((c) => pat.test(text(c))); });
+    for (const el of hits) {
+      const t = text(el), after = strip(t);
+      if (after) yield after;
+      let n = el;
+      for (let i = 0; i < 4 && n && n !== root; i++) {
+        const sib = n.nextElementSibling;
+        if (sib && valueIn(text(sib))) yield text(sib);
+        const p = n.parentElement;
+        if (!p || p === root) break;
+        const pt = text(p);
+        if (pt.length > 200) break;
+        const rest = pt.replace(t, "").trim();
+        if (valueIn(rest)) yield rest;
+        n = p;
+      }
+    }
+    for (const el of root.querySelectorAll("td, dd, th, dt")) {
+      const t = text(el);
+      if (t.length > 120 || !pat.test(t)) continue;
+      const after = strip(t);
+      if (after) yield after;
+      const sib = el.nextElementSibling;
+      if (sib && text(sib)) yield text(sib);
+    }
+  }
+  // First value, by pattern order, that read() accepts (read returns null to
+  // pass): a "Current bid" label beside "1 BID" is skipped for the next one.
+  function label(patterns, root = document, read = (v) => v) {
+    for (const pat of patterns) {
+      for (const v of candidates(pat, root)) { const r = read(v); if (r != null && r !== "") return r; }
+    }
+    return null;
+  }
+  const pctOf = (s) => { const m = String(s || "").match(/(\d+(\.\d+)?)\s*%/); return m ? +m[1] : null; };
+  // "Buyer's Premium of 10.5% will be added" in a terms paragraph.
+  const premiumInText = () => {
+    const m = (document.body ? document.body.innerText : "").match(/buyer('|’)?s?\s*(premium|fee)[^%\n]{0,40}?(\d+(\.\d+)?)\s*%/i);
+    return m ? +m[3] : null;
+  };
+  const isMoneyOnly = (s) => !!s && MONEY.test(s) && !String(s).replace(MONEY, "").replace(/[^A-Za-z]/g, "");
+  // "1 Day Left", "Ends in 2h 31m", "Time remaining: 5 hrs" anywhere in a card.
+  const LEFT = /(?:ends\s*in|time\s*(?:left|remaining)\s*:?)?\s*((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b[\s,]*)+)(?:left|remaining)?/i;
+  const leftIn = (s) => { const m = String(s || "").match(LEFT); return m && /left|remaining|ends\s*in/i.test(m[0]) ? m[1] : null; };
+  // An element's machine-readable time if it has one, else its text.
+  // A date-only datetime ("2026-12-17") would read as midnight UTC, so the
+  // element's own text wins when it has more (LiveAuctioneers).
+  const timeOf = (el) => {
+    if (!el) return null;
+    const dt = el.getAttribute("datetime");
+    const t = text(el);
+    if (dt && /^\d{4}-\d{2}-\d{2}$/.test(dt.trim()) && /\d:\d\d/.test(t)) return t;
+    return dt || el.getAttribute("data-end") || el.getAttribute("data-end-time") ||
+      el.getAttribute("data-countdown") || t;
+  };
+
+  // ---------- build an adapter from a small site description ----------
+  // cfg: { id, name, host: RegExp (hostname), listing: RegExp (full URL; capture
+  //   groups form the key), sel: {title, price, endsAt, location, address,
+  //   premium, card, resultTitle, resultPrice, resultEndsAt, resultLocation},
+  //   labels: {...extra label patterns, tried before the shared ones},
+  //   capabilities, verified: "live" | "url-only", notes }
+  function site(cfg) {
+    const sel = cfg.sel || {};
+    const L = {};
+    for (const k of Object.keys(LABELS)) L[k] = [...((cfg.labels || {})[k] || []), ...LABELS[k]];
+
+    const matches = (url) => { try { return cfg.host.test(new URL(String(url)).hostname); } catch { return false; } };
+    const keyOf = (url) => {
+      const m = String(url).match(cfg.listing);
+      if (!m) return null;
+      const parts = m.slice(1).filter((x) => x != null);
+      return parts.length ? parts.join("-").toLowerCase() : null;
+    };
+    const isListingUrl = (url) => matches(url) && !!keyOf(url);
+    const listingKey = (url) => (matches(url) ? keyOf(url) : null);
+    const q = (s, root = document) => (s ? root.querySelector(s) : null);
+    // "Lot title | Live and Online Auctions on HiBid.com" -> "Lot title"
+    const siteWord = cfg.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const stripSite = (s) => {
+      if (!s) return s;
+      const parts = String(s).split(/\s+[|–—-]\s+/);
+      while (parts.length > 1 && parts[parts.length - 1].toLowerCase().replace(/[^a-z0-9]/g, "").includes(siteWord)) parts.pop();
+      return parts.join(" | ");
+    };
+
+    function parseListing() {
+      const ld = fromLd();
+      const priceEl = q(sel.price);
+      const priceText = text(priceEl) || label(L.price);
+      const endsEl = q(sel.endsAt);
+      const locText = text(q(sel.location)) || ld.location || label(L.location);
+      const addrText = text(q(sel.address)) || "";
+      const premEl = q(sel.premium);
+      const premium = premEl ? (parseFloat(premEl.getAttribute("data-value")) || pctOf(text(premEl)))
+        : (label(L.premium, document, pctOf) ?? premiumInText());
+      // The page's own item first (selector, then JSON-LD), labels last: a
+      // "Current bid" label may belong to a similar-items strip lower down.
+      let price = priceEl ? priceOf(priceEl.getAttribute("title") || text(priceEl)) : null;
+      if (price == null) price = ld.price ?? label(L.price, document, moneyIn) ?? priceOf(meta("product:price:amount"));
+      const title = text(q(sel.title)) || ld.title || stripSite(meta("og:title")) || text(document.querySelector("h1")) || stripSite(document.title);
+      const endsAt = parseWhen(timeOf(endsEl)) ?? ld.endsAt ?? label(L.endsAt, document, (v) => parseWhen(v));
+      return {
+        url: location.href.split("#")[0],
+        title: String(title).trim().slice(0, 140),
+        price,
+        currency: ld.currency || currencyOf(priceText || "") || meta("product:price:currency") || "USD",
+        endsAt,
+        location: locText ? String(locText).split("\n")[0].trim().slice(0, 80) : null,
+        // ZIPs only from address/location lines: lot numbers look like ZIPs.
+        zip: zipIn(addrText) || ld.zip || zipIn(locText || ""),
+        premiumPct: premium ?? null,
+        highBidder: pageHas(L.highBidder),
+        pickupOnly: pageHas(L.pickupOnly),
+        pickupBy: label(L.pickupBy, document, (v) => pickupDeadline(v, endsAt))
+      };
+    }
+
+
+    // Walk up from a listing link until the next level would hold another
+    // listing; that last single-listing box is the card.
+    function climbToCard(a, doc = document) {
+      const k = keyOf(a.href);
+      let n = a;
+      for (let i = 0; i < 10 && n.parentElement && n.parentElement !== doc.body; i++) {
+        const other = [...n.parentElement.querySelectorAll("a[href]")].some((x) => { const xk = keyOf(x.href); return xk && xk !== k; });
+        if (other) break;
+        n = n.parentElement;
+      }
+      return n;
+    }
+
+    // doc: the open page, or a page the background fetched and parsed in the
+    // offscreen document (with a <base> so relative links resolve to the site).
+    function parseResults(doc = document) {
+      const out = new Map(), seen = new Set();
+      for (const a of doc.querySelectorAll("a[href]")) {
+        if (!isListingUrl(a.href)) continue;
+        const k = keyOf(a.href);
+        if (seen.has(k)) continue;     // image + title links to the same lot
+        const card = sel.card ? a.closest(sel.card) : climbToCard(a, doc);
+        if (!card || out.has(card)) continue;
+        seen.add(k);
+        const t = text(card);
+        const titleEl = q(sel.resultTitle, card);
+        const locEl = q(sel.resultLocation, card);
+        const priceEl = q(sel.resultPrice, card);
+        const loc = locEl ? text(locEl) : label(L.location, card);
+        // The lot's longest link text: cards often link the photo first.
+        const linkText = [...card.querySelectorAll("a[href]")].filter((x) => keyOf(x.href) === k)
+          .map((x) => x.getAttribute("title") || text(x)).sort((p, n) => n.length - p.length)[0] || "";
+        out.set(card, {
+          card,
+          url: a.href.split("#")[0],
+          title: [titleEl && (titleEl.getAttribute("title") || text(titleEl)),
+            text(card.querySelector("h2,h3,h4,h5")), linkText, ...t.split("\n")]
+            .map((x) => String(x || "").trim()).find((x) => x && !isMoneyOnly(x))?.slice(0, 140) || "",
+          price: priceEl ? priceOf(priceEl.getAttribute("title") || text(priceEl)) : moneyIn(t),
+          currency: currencyOf(t) || "USD",
+          endsAt: parseWhen(timeOf(q(sel.resultEndsAt, card))) ?? label(L.endsAt, card, (v) => parseWhen(v)) ??
+            parseWhen(leftIn(t)),
+          location: loc ? loc.split("\n")[0].trim().slice(0, 80) : null,
+          zip: loc ? zipIn(loc) : null,
+          pickupOnly: L.pickupOnly.some((p) => p.test(t))
+        });
+      }
+      return [...out.values()];
+    }
+
+    const bid = bidKit(cfg.bid);
+    GHSites.register({
+      id: cfg.id, name: cfg.name,
+      // Track only until a site's bid flow passes a dry run and an
+      // owner-approved live bid (ROADMAP site adapter loop). A kit site with a
+      // bid flow ships as bid: "unverified": off until the owner turns it on.
+      capabilities: { track: true, alerts: true, bid: cfg.bid ? "unverified" : false, at: false, snipe: false, account: false,
+        ...(cfg.capabilities || {}) },
+      verified: cfg.verified || "url-only",
+      notes: cfg.notes || "",
+      // What the site's own terms say about bidding tools, shown in Settings.
+      bidTerms: cfg.bidTerms || null,
+      search: cfg.search || null,       // { url: "...{q}...", mode: "fetch" | "tab" | "visible" }, see registry.js
+      matches, isListingUrl, listingKey,
+      parseListing, parseResults,
+      ...bid
+    });
+  }
+
+  // ---------- bid flow (M9) ----------
+  // cfg.bid: {
+  //   input, button: exact selectors of the amount box and the bid button
+  //   opener:   optional button that reveals the bid box (GSA's "Place Bid"),
+  //             openerText: RegExp its label must match
+  //   confirm:  selector of the site's own confirm button, if it has one
+  //   confirmRequired: true when the site always asks to confirm (a modal):
+  //             then GavelHawk can type and press bid early and keep the
+  //             confirm click for the exact moment (snipe staging)
+  //   flow:     "page" (confirm on the same page, default) or "nextpage" (the
+  //             bid button loads a review page that holds the confirm button)
+  //   verifyPage: RegExp for that review page's URL (flow "nextpage")
+  //   placed / failed: extra RegExps for the text a page shows after a bid
+  // }
+  // Never matched as a confirm: buy-now, purchase, cancel or close buttons.
+  const NOT_CONFIRM = /buy\s*(it\s*)?now|purchase|cancel|close|no\b|back|edit|increase|watch/i;
+  const CONFIRM_TEXT = /^\s*(confirm(\s*bid)?|place\s*(my\s*)?bid|submit\s*bid|yes,?\s*(place|submit)?\s*(my\s*)?bid|bid)\s*$/i;
+  const PLACED = [/bid\s*(has\s*been\s*|was\s*)?(placed|accepted|received|submitted)/i, /you\s*are\s*(the\s*)?(current\s*)?high(est)?\s*bidder/i,
+    /you('|’)re\s*(the\s*)?(high(est)?\s*bidder|winning)/i, /thank\s*you\s*for\s*(your\s*)?bid/i];
+  const FAILED = [/outbid/i, /bid\s*(was\s*)?(not|rejected|declined|too\s*low)/i, /must\s*be\s*(at\s*least|greater|higher)/i,
+    /(log|sign)\s*in\s*to\s*bid/i, /please\s*(log|sign)\s*in/i, /not\s*(approved|registered)\s*to\s*bid/i, /auction\s*(has\s*)?(closed|ended)/i];
+
+  function bidKit(b) {
+    const none = { findBidControls: () => ({ input: null, button: null }), findConfirm: () => null };
+    if (!b) return none;
+    const { isVisible } = GHParseUtil;
+    const q = (s) => (s ? document.querySelector(s) : null);
+    const seen = (el) => !!el && isVisible(el);
+    function findBidControls() {
+      const input = q(b.input), button = q(b.button);
+      return { input: seen(input) ? input : null, button: seen(button) ? button : null };
+    }
+    // The control that shows the bid box, when the box is hidden until asked for.
+    const openBidBox = () => {
+      if (findBidControls().input || !b.opener) return null;
+      return [...document.querySelectorAll(b.opener)].find((o) => seen(o) && (!b.openerText || b.openerText.test(text(o)))) || null;
+    };
+    function findConfirm(root = document) {
+      const exact = b.confirm && root.querySelector(b.confirm);
+      if (exact) return isVisible(exact) ? exact : null;
+      // Only buttons inside a dialog, whose whole label is a confirm word.
+      // Never the bid button itself: pressing it twice would bid twice.
+      const bidBtn = (x) => !!(b.button && x.closest(b.button)) || !!(b.opener && x.matches(b.opener));
+      return [...root.querySelectorAll("[role=dialog] button, [role=alertdialog] button, .modal button, .ui.modal .button, dialog button")]
+        .find((x) => isVisible(x) && !bidBtn(x) && CONFIRM_TEXT.test(text(x)) && !NOT_CONFIRM.test(text(x))) || null;
+    }
+    const isBidConfirm = (el) => !!(el && el.closest && ((b.confirm && el.closest(b.confirm)) ||
+      (b.flow !== "nextpage" && !b.confirm && b.button && el.closest(b.button))));
+    const bidAmount = () => { const i = q(b.input); return i ? num(i.value) : null; };
+    // After a bid: "placed", "failed: <text>" or null (can't tell from the page).
+    // before: the page text from just before the bid click. Only words that
+    // weren't already on the page count ("Get an email if you're outbid").
+    function bidOutcome(before = "") {
+      const body = document.body ? document.body.innerText : "";
+      const fresh = (p) => { const m = body.match(p); return m && !(before && p.test(before)) ? m : null; };
+      const fail = [...(b.failed || []), ...FAILED].map(fresh).find(Boolean);
+      if (fail) return "failed: " + fail[0];
+      if ([...(b.placed || []), ...PLACED].some(fresh)) return "placed";
+      return null;
+    }
+    // flow "nextpage": the review page the bid button loads.
+    const isVerifyPage = (url) => !!(b.verifyPage && b.verifyPage.test(String(url)));
+    // Amounts the review page shows, so the confirm is only pressed when the
+    // page is about the amount GavelHawk typed.
+    const amountsShown = () => [...(document.body ? document.body.innerText : "").matchAll(/\$\s*([\d,]+(?:\.\d+)?)/g)]
+      .map((m) => +m[1].replace(/,/g, ""));
+    function findVerifyConfirm() {
+      const exact = b.verifyConfirm && document.querySelector(b.verifyConfirm);
+      if (exact) return isVisible(exact) ? exact : null;
+      return [...document.querySelectorAll("button, input[type=submit], input[type=button], a.button, a.btn")]
+        .find((x) => isVisible(x) && CONFIRM_TEXT.test(text(x) || x.value || "") && !NOT_CONFIRM.test(text(x) || x.value || "")) || null;
+    }
+    return { findBidControls, findConfirm, openBidBox, isBidConfirm, bidAmount, bidOutcome,
+      bidFlow: b.flow || "page", confirmRequired: !!b.confirmRequired,
+      isVerifyPage, amountsShown, findVerifyConfirm, bidSel: b };
+  }
+
+  globalThis.GHGeneric = { site, bidKit, parseWhen, pickupDeadline, pickupByOnPage, fromLd, ldNodes, meta, priceOf, pctOf, moneyIn, LABELS };
+})();
+
+</script>
+  <script>
+// AllSurplus (Liquidity Services, same platform as GovDeals). Track only.
+// URLs verified from live search results (2026-12-15): /asset/<account>/<asset>,
+// with or without /en/. Selectors copied from the GovDeals adapter because the
+// two sites share a platform: UNVERIFIED on AllSurplus. If they miss, the kit
+// falls back to JSON-LD and label text.
+GHGeneric.site({
+  id: "allsurplus", name: "AllSurplus",
+  bidTerms: "Track only. The Liquidity Services User Agreement (effective April 1, 2021), which covers AllSurplus and GovDeals, says no user may use spiders, crawlers, robots or any other similar means to access the site.",
+  host: /(^|\.)allsurplus\.com$/i,
+  listing: /\/asset\/(\d+)\/(\d+)/i,
+  // Search: JavaScript app (no results in the page HTML, checked 2026-12-16): hidden tab.
+  search: { url: "https://www.allsurplus.com/en/search?kWord={q}", mode: "tab" },
+  sel: {
+    title: "h1.product-title", price: "#currentBid", endsAt: ".product-details app-ux-timer",
+    location: "#lnkAssetDetailLocation", address: "#seller_information a[href*='maps.google']",
+    premium: "#lblBuyerPremium",
+    resultTitle: "a.link-click", resultPrice: "[name=pAssetCurrentBid], p.card-amount",
+    resultLocation: "[name=pAssetLocation], p.card-grey", resultEndsAt: "app-ux-timer"
+  },
+  verified: "live",
+  notes: "Same company as GovDeals; the shared selectors read listing and results pages live 2026-12-16."
+});
+
+</script>
+  <script>
+// BidSpotter (industrial auctions). Bid now only (M9): its Bidder Terms ban
+// sniping, manual or automated, so no set-time or seconds-before-close bids.
+// URLs verified from live search results (2026-12-15):
+//   /en-us/auction-catalogues/<house>/catalogue-id-<cat>/lot-<uuid>
+GHGeneric.site({
+  id: "bidspotter", name: "BidSpotter",
+  host: /(^|\.)bidspotter\.(com|co\.uk)$/i,
+  listing: /\/lot-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i,
+  // Search: the page HTML lists lots but fills price and close time with JavaScript
+  // (checked 2026-12-17), so results are read in a hidden tab. robots.txt allows search-results.
+  search: { url: "https://www.bidspotter.com/en-us/search-results?searchTerm={q}", mode: "tab" },
+  sel: {
+    // catalogue grid, checked live 2026-12-16
+    card: "article.item",
+    resultTitle: ".lot-title",
+    resultPrice: "li.current-price",                  // "Current bid 310 USD"
+    resultEndsAt: ".countdown"                        // "Ends in 2h 31m"
+  },
+  // Bid box read live 2026-12-21 on a timed lot, logged out: amount box, Place Bid,
+  // then a Confirm button in a modal. Not yet run signed in (owner turns it on).
+  bid: {
+    input: "#timedBidAmount",                         // placeholder "Enter your maximum bid"
+    button: "#timedBidButton",                        // "Place Bid" (an <a>)
+    confirm: "#timedBidConfirmationButton",           // "Confirm", in a modal; never #buyItNow*
+    confirmRequired: true
+  },
+  capabilities: { bid: "unverified", at: false, snipe: false },
+  bidTerms: "Bid now only. BidSpotter's Bidder Terms (updated June 24, 2024) ban sniping, manual or automated, so GavelHawk offers no timed bids there.",
+  verified: "live",
+  notes: "Read live 2026-12-16 (labels on the lot page). Bid box read live 2026-12-21 (logged out)."
+});
+
+</script>
+  <script>
+// eBay auctions. Track only, and NO background checks: eBay's User Agreement
+// bars automated access (robots, scrapers), so GavelHawk only reads eBay pages
+// the user opens. Watch, notes, true cost and distance work on those pages.
+// URLs verified from live search results (2026-12-15): /itm/<id> and /itm/<slug>/<id>.
+GHGeneric.site({
+  id: "ebay", name: "eBay",
+  bidTerms: "Track only. eBay's User Agreement bans robots and other automated access.",
+  host: /(^|\.)ebay\.(com|ca|co\.uk|com\.au)$/i,
+  listing: /\/itm\/(?:[^/?#]+\/)?(\d{9,})/i,
+  // Search: terms bar automated access, so only in a tab you can see, when you press Search.
+  search: { url: "https://www.ebay.com/sch/i.html?_nkw={q}&LH_Auction=1", mode: "visible" },
+  sel: {
+    // search results, checked live 2026-12-16 (older and newer card markup)
+    card: "li.su-item-card, li.s-item, li.s-card",
+    resultTitle: ".su-item-card__title, .s-item__title, .s-card__title",
+    resultPrice: ".su-styled-text.primary.bold, .s-item__price, .s-card__price",
+    resultEndsAt: ".s-card__time-left, .s-item__time-left"
+  },
+  labels: { location: [/located\s*in/i], endsAt: [/time\s*left/i] },
+  capabilities: { alerts: false },
+  verified: "live",
+  notes: "Read live 2026-12-16. eBay's terms bar automated access: pages you open only, no background refresh."
+});
+
+</script>
+  <script>
+// GovDeals site adapter. Everything that depends on GovDeals' page layout or
+// URLs lives in this folder, so a site redesign means editing one place.
+// Contract: src/sites/adapter-contract.md.
+//
+// Each selector can be set to an exact CSS selector (right-click the element
+// on GovDeals -> Inspect -> copy its id/class). Left as null, GavelHawk falls
+// back to reading the page text by its labels ("Current Bid", "Location"...).
+(function () {
+  const { text, num, zipIn, isVisible, byLabel, pageHas } = GHParseUtil;
+  // Verified against live govdeals.com on 2026-11-20 (logged out).
+  const SEL = {
+    // listing page (/en/asset/<account>/<asset>)
+    title: "h1.product-title",
+    price: "#currentBid",                         // "$36.00 USD (10 Bids)"
+    endsAt: ".product-details app-ux-timer",      // "21h50m(Nov 21, 2026 12:22 PM EST)"
+    location: "#lnkAssetDetailLocation",          // "Winona, Minnesota, USA" (no ZIP)
+    address: "#seller_information a[href*='maps.google']", // street address with ZIP
+    premium: "#lblBuyerPremium",                  // data-value="12.5"
+    // bid controls: verified signed in, 2026-11-20 (web session)
+    bidInput: "#bid-box-input-bid-amount",        // "Enter Bid Amount"
+    bidButton: "#btnPostBid",                     // "Bid Now": an <a>, not a <button>
+    confirmButton: "#btnAcceptbid",               // "Accept Bid", hidden until Bid Now is clicked
+    autoBid: "#isAutoBid",                        // GovDeals proxy bidding, checked by default
+    // search results (grid view)
+    resultCard: ".card-search",
+    resultExclude: ".swiper",                     // featured carousels reuse the card markup
+    resultTitle: "a.link-click",                  // title attr holds the untruncated title
+    resultPrice: "[name=pAssetCurrentBid], p.card-amount",  // title="275", "USD 275.00"; "Free" has no name attr
+    resultLocation: "[name=pAssetLocation], p.card-grey",   // "Nashville , Tennessee, USA" (no ZIP)
+    resultEndsAt: "app-ux-timer"
+  };
+
+  const LABELS = {
+    price: [/current\s*bid/i, /high\s*bid/i, /starting\s*bid/i],
+    endsAt: [/auction\s*clos\w*/i, /closing\s*date/i, /end\s*date/i, /\bends\b/i],
+    location: [/(item\s*|pickup\s*)?location/i],
+    highBidder: [/you\s*are\s*(the\s*)?(current\s*)?high(est)?\s*bidder/i, /you('|’)re\s*winning/i],
+    pickupOnly: [/pick\s*-?\s*up\s*only/i, /no\s*shipping/i, /shipping\s+is\s+not\s+available/i],
+    // Account pages (My Bids / Won / Lost). UNVERIFIED: GovDeals' signed-in
+    // account pages haven't been seen by an agent yet; these are best guesses.
+    acctWinning: [/\bwinning\b/i, /high(est)?\s*bidder/i],
+    acctOutbid: [/\boutbid\b/i, /not\s+(the\s+)?high(est)?\s*bidder/i],
+    myBid: [/my\s*(max(imum)?\s*)?bid/i, /your\s*(max(imum)?\s*)?bid/i]
+  };
+
+  // GovDeals shows "21h50m(Nov 21, 2026 12:22 PM EST)": take the part in
+  // parentheses and turn the zone name into an offset, so the time is right
+  // whatever zone the user's computer is in.
+  const TZ = { EST: "-0500", EDT: "-0400", CST: "-0600", CDT: "-0500", MST: "-0700", MDT: "-0600",
+    PST: "-0800", PDT: "-0700", AKST: "-0900", AKDT: "-0800", HST: "-1000",
+    ET: "-0500", CT: "-0600", MT: "-0700", PT: "-0800" };
+  function parseWhen(s) {
+    if (!s) return null;
+    let t = (String(s).match(/\(([^)]*\d{4}[^)]*)\)/) || [, s])[1].trim();
+    const m = t.match(/^(.*?)\s+([A-Z]{2,4})$/);
+    if (m && TZ[m[2]]) t = m[1] + " GMT" + TZ[m[2]];
+    const ms = Date.parse(t);
+    return isNaN(ms) ? null : ms;
+  }
+
+
+  function parseListing() {
+    const q = (s) => (s ? document.querySelector(s) : null);
+    const title = text(q(SEL.title)) || text(document.querySelector("h1")) || document.title;
+    const priceText = text(q(SEL.price)) || byLabel(LABELS.price);
+    const endText = text(q(SEL.endsAt)) || byLabel(LABELS.endsAt);
+    const locText = text(q(SEL.location)) || byLabel(LABELS.location);
+    const addrText = text(q(SEL.address)) || byLabel([/item\s*location/i]) || "";
+    const prem = q(SEL.premium);
+    const premiumPct = prem ? parseFloat(prem.getAttribute("data-value") || text(prem)) : NaN;
+    return {
+      url: location.href.split("#")[0],
+      title: title.slice(0, 140),
+      price: num(priceText),
+      currency: /\bCAD\b|CA\s?\$|C\$/.test(priceText || "") ? "CAD" : "USD",
+      endsAt: parseWhen(endText),
+      location: locText ? locText.split("\n")[0].slice(0, 80) : null,
+      zip: zipIn(addrText) || zipIn(locText || ""),
+      premiumPct: isNaN(premiumPct) ? null : premiumPct,
+      highBidder: pageHas(LABELS.highBidder),
+      pickupOnly: pageHas(LABELS.pickupOnly),
+      // Removal deadline by its label (M10.5; not yet checked on a live page).
+      pickupBy: globalThis.GHGeneric ? GHGeneric.pickupByOnPage(parseWhen(endText)) : null
+    };
+  }
+
+  // Search results: every link to an asset page, grouped into its card.
+  function parseResults() {
+    const out = new Map();
+    const links = document.querySelectorAll('a[href*="/asset/"]');
+    for (const a of links) {
+      if (SEL.resultExclude && a.closest(SEL.resultExclude)) continue;
+      // With resultCard set, links outside a card (recommendation widgets,
+      // nav) are skipped instead of guessed at.
+      const card = SEL.resultCard ? a.closest(SEL.resultCard) : climbToCard(a);
+      if (!card || out.has(card)) continue;
+      const t = text(card);
+      const q = (s) => (s ? card.querySelector(s) : null);
+      const titleEl = q(SEL.resultTitle), priceEl = q(SEL.resultPrice), locEl = q(SEL.resultLocation);
+      const loc = locEl ? (locEl.getAttribute("title") || text(locEl)).replace(/\s+,/g, ",").trim() : null;
+      out.set(card, {
+        card,
+        url: a.href.split("#")[0],
+        title: ((titleEl && (titleEl.getAttribute("title") || text(titleEl))) ||
+          text(card.querySelector("h2,h3,h4,h5")) || text(a)).slice(0, 140),
+        price: priceEl ? (/^\s*free\s*$/i.test(text(priceEl)) ? 0 : num(priceEl.getAttribute("title") || text(priceEl)))
+          : num((t.match(/(\$|USD|CAD)\s*[\d,]+(\.\d+)?/) || [])[0]?.replace(/^(USD|CAD)/, "") || ""),
+        currency: /CAD/.test(text(priceEl)) ? "CAD" : "USD",
+        endsAt: parseWhen(text(q(SEL.resultEndsAt))),
+        location: loc,
+        // Cards carry no ZIP. Read one only from the location line, never the
+        // whole card: lot numbers like "25917-1" look like ZIPs.
+        // Never fall back to the whole card text: lot numbers look like ZIPs.
+        zip: loc ? zipIn(loc) : null,
+        pickupOnly: LABELS.pickupOnly.some((p) => p.test(t))
+      });
+    }
+    return [...out.values()];
+  }
+
+  // Walk up from a link until the next level up would include a different
+  // listing; that last single-listing box is the card.
+  const assetIds = (n) => new Set([...n.querySelectorAll('a[href*="/asset/"]')]
+    .map((a) => (a.href.match(/asset\/\d+\/\d+/i) || [a.href])[0]));
+  function climbToCard(el) {
+    let n = el;
+    for (let i = 0; i < 10 && n.parentElement && n.parentElement !== document.body; i++) {
+      if (assetIds(n.parentElement).size > 1) break;
+      n = n.parentElement;
+    }
+    return /(\$|USD)\s*\d/.test(text(n)) ? n : null;
+  }
+
+  function findBidControls() {
+    const input = (SEL.bidInput && document.querySelector(SEL.bidInput)) ||
+      [...document.querySelectorAll("input")].find((i) =>
+        /bid/i.test([i.id, i.name, i.placeholder, i.getAttribute("aria-label")].join(" ")) && i.type !== "hidden");
+    const button = (SEL.bidButton && document.querySelector(SEL.bidButton)) ||
+      [...document.querySelectorAll("button, a, input[type=submit]")].find((b) => /^(place\s*bid|bid\s*now|submit\s*bid)$/i.test(text(b) || b.value));
+    return { input, button };
+  }
+
+
+  // Only returns the confirm button once it is on screen: #btnAcceptbid sits
+  // hidden in the bid box until Bid Now is clicked.
+  function findConfirm() {
+    const exact = SEL.confirmButton && document.querySelector(SEL.confirmButton);
+    if (exact) return isVisible(exact) ? exact : null;
+    return [...document.querySelectorAll("[role=dialog] button, .modal button, mat-dialog-container button")]
+        .find((b) => /confirm|yes|place\s*bid|submit/i.test(text(b)));
+  }
+
+  // Responses forwarded by pagehook.js from GovDeals' own API calls:
+  //   bids/bidbox/...         {"assetAuctionEndDateUTC":"2026-11-21T17:22:00Z", "autoExtensionCount":0, ...}
+  //   buyers/servertimestamp  {"serverUtcDateTime":"2026-11-20T21:04:29.1067312Z"}
+  // Returns { endsAt, key } or { serverNow } (ms), or null. key matches
+  // GH.listingKey ("<account>-<asset>"); the bid-box URL is .../bidbox/GD/<account>/<asset>/...
+  function readApi(url, body) {
+    let j; try { j = JSON.parse(body); } catch { return null; }
+    if (/bidbox/i.test(url) && j && j.assetAuctionEndDateUTC) {
+      const ms = Date.parse(j.assetAuctionEndDateUTC);
+      const m = String(url).match(/bidbox\/[^/]+\/(\d+)\/(\d+)/i);
+      return isNaN(ms) ? null : { endsAt: ms, key: m ? `${m[1]}-${m[2]}` : null, extensions: j.autoExtensionCount ?? null };
+    }
+    if (/servertimestamp/i.test(url) && j && j.serverUtcDateTime) {
+      const ms = Date.parse(j.serverUtcDateTime);
+      return isNaN(ms) ? null : { serverNow: ms };
+    }
+    return null;
+  }
+
+  // ---------- bids placed by hand (M3.2) ----------
+  // True when a click lands on the final "Accept Bid" button.
+  const isBidConfirm = (el) => !!(el && el.closest && SEL.confirmButton && el.closest(SEL.confirmButton));
+  const bidAmount = () => { const i = SEL.bidInput && document.querySelector(SEL.bidInput); return i ? num(i.value) : null; };
+
+  // ---------- account pages, read only (M3.3) ----------
+  // kind: "bids" (open bids), "won" or "lost": the user says which page this is.
+  // UNVERIFIED layout: reads every asset link grouped into its card, like results.
+  function readAccountPages(kind = "bids") {
+    const out = [], seen = new Set();
+    for (const a of document.querySelectorAll('a[href*="/asset/"]')) {
+      if (SEL.resultExclude && a.closest(SEL.resultExclude)) continue;
+      const url = a.href.split("#")[0], key = listingKey(url);
+      if (!key || seen.has(key)) continue;
+      const card = (SEL.resultCard && a.closest(SEL.resultCard)) || climbToCard(a);
+      if (!card) continue;
+      seen.add(key);
+      const t = text(card);
+      const amounts = (t.match(/(\$|USD)\s?[\d,]+(\.\d+)?/g) || []).map((x) => num(x.replace(/USD/, "")));
+      const status = kind === "won" ? "won" : kind === "lost" ? "lost"
+        : LABELS.acctOutbid.some((p) => p.test(t)) ? "outbid"
+        : LABELS.acctWinning.some((p) => p.test(t)) ? "winning" : "bidding";
+      const mine = byLabel(LABELS.myBid, card);
+      out.push({
+        url, key,
+        title: ((a.getAttribute("title") || text(a)) || text(card.querySelector("h2,h3,h4,h5"))).slice(0, 140),
+        status,
+        myBid: mine ? num(mine) : null,
+        finalPrice: kind === "bids" ? null : (amounts[0] ?? null),
+        endsAt: parseWhen(text(card.querySelector(SEL.resultEndsAt)))
+      });
+    }
+    return out;
+  }
+
+  const autoBidOn = () => { const a = SEL.autoBid && document.querySelector(SEL.autoBid); return a ? a.checked : null; };
+
+  // ---------- URLs ----------
+  const HOST = /^https:\/\/(www\.)?govdeals\.com\//i;
+  const matches = (url) => HOST.test(String(url || ""));
+  // Asset pages end in /asset/<account>/<asset>
+  const isListingUrl = (url) => matches(url) && /\/asset\/\d+\/\d+/i.test(String(url));
+  function listingKey(url) {
+    const m = String(url).match(/asset\/(\d+)\/(\d+)/i);
+    return m ? `${m[1]}-${m[2]}` : null;
+  }
+
+  GHSites.register({
+    id: "govdeals", name: "GovDeals",
+    capabilities: { track: true, alerts: true, bid: true, at: true, snipe: true, account: "unverified" },
+    // Re-read 2026-12-21: the Liquidity Services User Agreement (effective
+    // April 1, 2021) covers GovDeals and says no user may "use spiders,
+    // crawlers, robots or any other similar means to access our Site". The
+    // owner built GovDeals bidding before this was read; it is unchanged.
+    bidTerms: "Bid now, at a set time or seconds before close. Read the Liquidity Services User Agreement (section 2): it says no user may use robots or similar means to access GovDeals.",
+    // Search: Angular app (no results in the page HTML, checked 2026-12-16): hidden tab.
+    search: { url: "https://www.govdeals.com/en/search?kWord={q}", mode: "tab" },
+    matches, isListingUrl, listingKey,
+    parseListing, parseResults, findBidControls, findConfirm, autoBidOn, readApi,
+    isBidConfirm, bidAmount, readAccountPages,
+    parseWhen, SEL   // GovDeals-only extras, used by tests
+  });
+})();
+
+</script>
+  <script>
+// GSA Auctions (US General Services Administration). Bid now, at a set time and
+// seconds before close (M9): its Terms and Conditions (read 2026-12-21) say
+// nothing against bidding tools. Lots extend when bids come in late.
+// URLs verified from live search results (2026-12-15): /auctions/preview/<id>.
+// The site is a JavaScript app (a plain fetch gets an empty shell), so the
+// content script reads the rendered page by labels.
+GHGeneric.site({
+  id: "gsaauctions", name: "GSA Auctions",
+  host: /(^|\.)gsaauctions\.gov$/i,
+  listing: /\/auctions\/(?:preview|details?)\/(\d+)/i,
+  // Search: the search page takes no keyword in its address (checked 2026-12-16), so the
+  // dashboard links to it instead of reading it.
+  search: { url: null, home: "https://www.gsaauctions.gov/auctions/search" },
+  sel: {
+    // checked live 2026-12-16; the search page's class names carry build
+    // hashes ("_dateValue_bah3i_1635"), so match on the stable part only
+    location: "a.text-primary.text-semibold.text-no-wrap",   // "BATTLE CREEK, MI"
+    resultEndsAt: "[class*='_dateValue_']",           // "Dec 16 12:00 PM CT"
+    resultPrice: "[class*='_bidAmount_']",
+    resultLocation: "[class*='_location_']"           // "BATTLE CREEK, MI 49037"
+  },
+  labels: { endsAt: [/close\s*date/i, /closing\s*time/i] },
+  // Logged out (read live 2026-12-21) a lot shows only a "Place Bid" button
+  // (class usa-button); the amount box appears after it, signed in. Its
+  // markup hasn't been seen, so the box is found by its label and type, and
+  // a confirm step is clicked if one appears. Not run signed in yet.
+  bid: {
+    opener: "button.usa-button",
+    openerText: /^\s*place\s*bid\s*$/i,
+    input: "[role=dialog] input[type=number], [role=dialog] input[inputmode=decimal], .usa-modal input[type=text], input[name*=bid i], input[id*=bid i]",
+    button: "[role=dialog] button[type=submit], .usa-modal button[type=submit], .usa-modal .usa-button:not(.usa-button--outline)",
+    confirmRequired: false
+  },
+  capabilities: { bid: "unverified", at: true, snipe: true },
+  bidTerms: "Bid now, at a set time or seconds before close. GSA Auctions' Terms and Conditions (read 2026-12-21) say nothing against bidding tools. A late bid can extend the lot.",
+  verified: "live",
+  notes: "Read live 2026-12-16. Times show no year; the next such date is assumed. Bid box not seen signed in."
+});
+
+</script>
+  <script>
+// HiBid, including auctioneer sites at <name>.hibid.com. Track only.
+// URLs verified from live search results (2026-12-15): /lot/<id>/<slug>.
+// HiBid is a JavaScript app: reads the rendered page by labels and JSON-LD.
+GHGeneric.site({
+  id: "hibid", name: "HiBid",
+  bidTerms: "Track only. HiBid's Terms of Use (updated November 22, 2022) ban any robot or other automated means to access the site.",
+  host: /(^|\.)hibid\.com$/i,
+  listing: /\/lot\/(\d+)/i,
+  // Search: results are in the page HTML (checked 2026-12-16), robots.txt allows /lots.
+  search: { url: "https://hibid.com/lots?q={q}", mode: "fetch" },
+  sel: {
+    // checked live 2026-12-16
+    price: ".lot-high-bid",                           // "High Bid: 0.00 USD"
+    endsAt: ".lot-time-left",                         // "Time Remaining: 1m 6s - Wednesday 07:27 AM"
+    location: "app-city-state-zip-link",              // "Punta Gorda, FL 33950"
+    card: ".lot-tile",
+    resultTitle: ".app-auction-lot-card__title",
+    resultPrice: ".app-auction-lot-card__amount",
+    resultEndsAt: ".app-auction-lot-badge__value",    // "1m 2s"
+    resultLocation: ".shipping-distance"              // "INDIANAPOLIS, IN"
+  },
+  verified: "live",
+  notes: "Read live 2026-12-16. Many sales are live/webcast: the time shown may be the sale start, not a fixed close."
+});
+
+</script>
+  <script>
+// LiveAuctioneers (arts, antiques, collectibles). Track only.
+// URLs verified from live search results (2026-12-15): /item/<id>_<slug>.
+GHGeneric.site({
+  id: "liveauctioneers", name: "LiveAuctioneers",
+  bidTerms: "Track only. LiveAuctioneers' terms (section 8.3) ban robots and automated access for any purpose.",
+  host: /(^|\.)liveauctioneers\.com$/i,
+  listing: /\/item\/(\d+)/i,
+  // Search: its Terms (8.3) bar robots, scrapers and other automated access, so only in a tab
+  // you can see, when you press Search. No background checks either.
+  search: { url: "https://www.liveauctioneers.com/search/?keyword={q}", mode: "visible" },
+  capabilities: { alerts: false },
+  sel: {
+    // checked live 2026-12-16: JSON-LD's end time is a midnight-UTC placeholder
+    endsAt: "time"                                    // "Dec 17, 2026, 3:00 PM EST"
+  },
+  verified: "live",
+  notes: "Read live 2026-12-16. Most sales are live events: the time is the sale start, and a lot closes when it comes up. Terms bar automated access: pages you open only."
+});
+
+</script>
+  <script>
+// Municibid. Track only.
+// URLs verified from live search results (2026-12-15):
+//   /Listing/Details/<id>/<slug>  and  /listing/<id>/<slug>
+// Labels seen on one live (ended) listing, 2026-12-15: "End Date" ->
+// "Wednesday, January 24, 2024 10:17 AM ET", "Final price" -> "$3,800.00",
+// "Buyer's Fee" -> "9%". Location shows city/state only ("Drexel Hill, PA US").
+GHGeneric.site({
+  id: "municibid", name: "Municibid",
+  bidTerms: "Track only. Municibid's Terms of Use ban automated access.",
+  host: /(^|\.)municibid\.com$/i,
+  listing: /\/listing\/(?:details\/)?(\d+)/i,
+  // Search: its Terms of Use bar automated access and access other than a standard browser,
+  // so only in a tab you can see, when you press Search. No background checks either.
+  search: { url: "https://municibid.com/browse?search={q}", mode: "visible" },
+  capabilities: { alerts: false },
+  sel: {
+    // browse/search rows, checked live 2026-12-16
+    card: "article.listing-row",
+    resultTitle: ".listing-row__title",
+    resultLocation: ".listing-row__where span"        // "Hawley, PA" (the seller name follows)
+  },
+  labels: { endsAt: [/end\s*date/i] },
+  verified: "live",
+  notes: "Listing and browse pages read live 2026-12-16; bid box not looked at. Terms bar automated access: pages you open only."
+});
+
+</script>
+  <script>
+// Proxibid. Track only.
+// URLs verified from live search results (2026-12-15):
+//   /lotinformation/<id>/<slug>, /<slug>/lotInformation/<id>, old /asp/LotDetail.asp?...lid=<id>
+GHGeneric.site({
+  id: "proxibid", name: "Proxibid",
+  bidTerms: "Track only. Proxibid's Unified User Agreement (December 2024) bans spiders, bots or similar devices without Proxibid's consent.",
+  host: /(^|\.)proxibid\.com$/i,
+  listing: /\/lotinformation\/(\d+)|LotDetail\.asp\?[^#]*?\blid=(\d+)/i,
+  // Search: JavaScript app (no results in the page HTML, checked 2026-12-16): hidden tab.
+  search: { url: "https://www.proxibid.com/asp/SearchAdvanced_i.asp?searchTerm={q}&category=all+categories", mode: "tab" },
+  verified: "live",
+  notes: "Read live 2026-12-16 (labels). Live/webcast lots end when the sale reaches them; the time shown is the sale start."
+});
+
+</script>
+  <script>
+// Public Surplus. Bid now only (M9): its Buyer Agreement (section 1.5(v))
+// bans robots that "monitor or copy our web pages", so no timed bids, which
+// would have to watch the page until the time comes.
+// URLs verified from live search results (2026-12-15):
+//   www. or m.publicsurplus.com/sms/<org,state>/auction/view?auc=<id>  (org part optional)
+// Page layout not seen (the site refused our fetch): reads by labels and JSON-LD.
+GHGeneric.site({
+  id: "publicsurplus", name: "Public Surplus",
+  host: /(^|\.)publicsurplus\.com$/i,
+  listing: /\/auction\/view\?(?:[^#]*&)?auc=(\d+)/i,
+  // Search: results are in the page HTML (checked 2026-12-16); robots.txt allows it.
+  search: { url: "https://www.publicsurplus.com/sms/browse/search?posting=y&keyWord={q}", mode: "fetch" },
+  sel: {
+    // checked live 2026-12-16
+    title: ".nav-sub-head .text-wrap",                // "Auction #4146013 - 2012 Dodge Avenger 4 Door"
+    endsAt: ".auction-time_left"                      // "Time Left: 12 days 5 hours"
+  },
+  // Bid box read live 2026-12-21 (logged out): form "theform" posts to
+  // /sms/<auc>/bid/verify, a review page that holds the final confirm. That
+  // page needs a sign-in and hasn't been seen: its confirm is found by label
+  // and only pressed when the page shows the amount GavelHawk typed.
+  bid: {
+    input: "#maxBidAmount",                           // "Your proxy bid: $"
+    button: "#sendOfferButton",                       // "Submit" (input type=button)
+    flow: "nextpage",
+    verifyPage: /publicsurplus\.com\/sms\/\d+\/bid\/verify/i
+  },
+  capabilities: { bid: "unverified", at: false, snipe: false },
+  bidTerms: "Bid now only. Public Surplus's Buyer Agreement bans robots that monitor its pages, so GavelHawk offers no timed bids there.",
+  verified: "live",
+  notes: "Read live 2026-12-16. Buyer's premium is read from the terms text. Bid box read live 2026-12-21 (logged out); review page not seen."
+});
+
+</script>
+  <script>
+// ShopGoodwill. Track only.
+// URLs verified from live search results (2026-12-15): /item/<id>.
+GHGeneric.site({
+  id: "shopgoodwill", name: "ShopGoodwill",
+  bidTerms: "Track only. ShopGoodwill's Terms of Use (updated January 22, 2025) ban any browser extension or other automated means it hasn't authorized.",
+  host: /(^|\.)shopgoodwill\.com$/i,
+  listing: /\/item\/(\d+)/i,
+  // Search: JavaScript app (no results in the page HTML, checked 2026-12-16): hidden tab.
+  // The site only shows results with its full set of search options in the address.
+  search: { url: "https://shopgoodwill.com/categories/listing?st={q}&sg=&c=&s=&lp=0&hp=999999&sbn=&spo=false&snpo=false&socs=false&sd=false&sca=false&cadb=7&scs=false&sis=false&col=1&p=1&ps=40&desc=false&ss=0&UseBuyerPrefs=true&sus=false&cln=1&catIds=&pn=&wc=false&mci=false&hmt=false&layout=grid&ihp=true", mode: "tab" },
+  verified: "url-only"
+});
+
+</script>
+  <!-- /gh:sites -->
+  <script>
+// Auction record store (M2.3). One record per auction, across all sites,
+// in IndexedDB (chrome.storage.local caps at 10 MB).
+//
+// Plain script (no import/export): imported for side effects by the background
+// module and script-tagged in extension pages. Content scripts can't use it
+// (their IndexedDB belongs to the web page), so they go through background
+// messages instead.
+//
+// Every write bumps chrome.storage.local.storeRev, so pages that already
+// listen to chrome.storage.onChanged can re-render on record changes.
+(function () {
+  if (globalThis.GHStore) return;
+  const DB = "gavelhawk", VER = 1, OS = "auctions";
+
+  // ---------- record shape ----------
+  const STATUSES = ["watching", "bidding", "winning", "outbid", "won", "lost", "ended"];
+  const STOP = new Set(("a an and the of for to in on at by with from or as is it this that be are was " +
+    "lot lots item items each per new used qty misc").split(" "));
+
+  // Words for the keyword index: lowercase, letters/digits, no stop words, 2+ chars.
+  function keywordsFor(r) {
+    const src = [r.title, r.category, r.location, ...(r.tags || [])].filter(Boolean).join(" ").toLowerCase();
+    const out = new Set();
+    for (const w of src.split(/[^a-z0-9]+/)) if (w.length >= 2 && !STOP.has(w)) out.add(w);
+    return [...out];
+  }
+
+  // Fill in every field with a default, so code can rely on the shape.
+  function makeRecord(p) {
+    const now = Date.now();
+    const r = {
+      id: p.id, site: p.site, key: p.key, url: p.url || "",
+      title: p.title || "", category: p.category || "", location: p.location || "", zip: p.zip || null,
+      price: p.price ?? null, currency: p.currency || "USD", endsAt: p.endsAt ?? null,
+      premiumPct: p.premiumPct ?? null, miles: p.miles ?? null,
+      highBidder: !!p.highBidder, pickupOnly: !!p.pickupOnly,
+      status: STATUSES.includes(p.status) ? p.status : "watching",
+      watched: p.watched === undefined ? true : !!p.watched,
+      myMaxBid: p.myMaxBid ?? null, myBids: p.myBids || [], finalPrice: p.finalPrice ?? null,
+      notes: p.notes || "", notesUpdated: p.notesUpdated ?? null,
+      tags: p.tags || [], hidden: !!p.hidden,
+      // Pickup planner (M10.5): last day to collect a win, where it came from
+      // ("page" or "you"), and whether you've collected it.
+      pickupBy: p.pickupBy ?? null, pickupBySource: p.pickupBySource || null, pickedUp: p.pickedUp ?? null,
+      firstSeen: p.firstSeen ?? now, lastChecked: p.lastChecked ?? null,
+      history: p.history || [], alerts: p.alerts || {}
+    };
+    r.keywords = keywordsFor(r);
+    return r;
+  }
+
+  // ---------- IndexedDB plumbing ----------
+  let dbp = null;
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB, VER);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        if (!d.objectStoreNames.contains(OS)) {
+          const os = d.createObjectStore(OS, { keyPath: "id" });
+          os.createIndex("site", "site");
+          os.createIndex("status", "status");
+          os.createIndex("endsAt", "endsAt");
+          os.createIndex("keywords", "keywords", { multiEntry: true });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return dbp;
+  }
+  const done = (req) => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+  const txDone = (tx) => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => rej(tx.error); });
+  async function store(mode) { return (await db()).transaction(OS, mode).objectStore(OS); }
+  const bump = () => chrome.storage.local.set({ storeRev: Date.now() + Math.random() }).catch(() => {});
+
+  async function get(id) { return (await done((await store("readonly")).get(id))) || null; }
+  async function all() { return done((await store("readonly")).getAll()); }
+  async function count() { return done((await store("readonly")).count()); }
+  async function bySite(site) { return done((await store("readonly")).index("site").getAll(site)); }
+  async function byKeyword(word) { return done((await store("readonly")).index("keywords").getAll(word)); }
+
+  async function put(rec) {
+    const r = makeRecord(rec);
+    const os = await store("readwrite");
+    await done(os.put(r));
+    bump();
+    return r;
+  }
+  async function putMany(recs) {
+    const d = await db();
+    const tx = d.transaction(OS, "readwrite");
+    const os = tx.objectStore(OS);
+    for (const rec of recs) os.put(makeRecord(rec));
+    await txDone(tx);
+    bump();
+  }
+  // Read-modify-write in one transaction. fn(record or null) returns the new
+  // record, or null to delete, or undefined to leave it unchanged.
+  async function update(id, fn) {
+    const d = await db();
+    const tx = d.transaction(OS, "readwrite");
+    const os = tx.objectStore(OS);
+    const cur = (await done(os.get(id))) || null;
+    const next = fn(cur ? { ...cur } : null);
+    let out = cur;
+    if (next === null) { if (cur) os.delete(id); out = null; }
+    else if (next !== undefined) { out = makeRecord({ ...next, id }); os.put(out); }
+    await txDone(tx);
+    if (next !== undefined) bump();
+    return out;
+  }
+  async function remove(id) { await done((await store("readwrite")).delete(id)); bump(); }
+  async function clear() { await done((await store("readwrite")).clear()); bump(); }
+
+  // Change status, appending to history (M3.1).
+  function withStatus(r, status, why, at = Date.now()) {
+    if (!STATUSES.includes(status) || r.status === status) return r;
+    return { ...r, status, history: [...(r.history || []), { at, from: r.status, to: status, why: why || "" }] };
+  }
+
+  globalThis.GHStore = { STATUSES, keywordsFor, makeRecord, withStatus, get, all, count, bySite, byKeyword,
+    put, putMany, update, remove, clear, _db: db };
+})();
+
+// Demo only: keep records in memory instead of IndexedDB.
+(function () {
+  const S = globalThis.GHStore, m = new Map();
+  const bump = () => chrome.storage.local.set({ storeRev: Date.now() + Math.random() });
+  S.get = async (id) => m.get(id) || null;
+  S.all = async () => [...m.values()];
+  S.count = async () => m.size;
+  S.put = async (r) => { const x = S.makeRecord(r); m.set(x.id, x); bump(); return x; };
+  S.putMany = async (rs) => { for (const r of rs) { const x = S.makeRecord(r); m.set(x.id, x); } bump(); };
+  S.update = async (id, fn) => { const c = m.get(id) || null; const n = fn(c ? { ...c } : null); if (n === null) { m.delete(id); return null; } if (n === undefined) return c; const x = S.makeRecord({ ...n, id }); m.set(id, x); bump(); return x; };
+  S.remove = async (id) => { m.delete(id); bump(); };
+  S.clear = async () => { m.clear(); bump(); };
+  const H = 36e5, D = 24 * H, now = Date.now();
+  const lots = [
+    ["govdeals", "2014 Ford F-250 Super Duty 4x4", 7400, 2 * D + 3 * H, "Orlando, FL 32801", "winning", 8000, 31],
+    ["govdeals", "John Deere 5065E utility tractor", 11200, 5 * D, "Tampa, FL 33602", "watching", null, 74],
+    ["gsaauctions", "2017 Chevrolet Express 3500 cargo van", 6150, 1 * D + 6 * H, "Jacksonville, FL 32202", "bidding", 7000, 118],
+    ["publicsurplus", "Lot of 12 Dell OptiPlex desktops", 260, 9 * H, "Gainesville, FL 32601", "outbid", 240, 96],
+    ["hibid", "Lincoln Electric 225 welder", 410, 3 * D, "Lakeland, FL 33801", "watching", null, 58],
+    ["bidspotter", "Pallet of commercial shelving", 180, 4 * D, "Ocala, FL 34470", "watching", null, 88],
+    ["allsurplus", "Toro Groundsmaster 4000-D mower", 9800, 6 * D, "Sarasota, FL 34236", "watching", null, 112],
+    ["govdeals", "2012 Toyota Tacoma regular cab", 5300, -2 * D, "Melbourne, FL 32901", "won", 5300, 22],
+    ["municibid", "Generac 20kW standby generator", 1250, -3 * D, "Daytona Beach, FL 32114", "won", 1300, 64],
+    ["gsaauctions", "Office chairs, lot of 30", 95, -1 * D, "Miami, FL 33130", "lost", 150, 132]
+  ];
+  lots.forEach(([site, title, price, dt, loc, status, my, miles], i) => {
+    const r = S.makeRecord({ id: site + ":" + (1000 + i), site, key: String(1000 + i), url: "https://example.com/lot/" + (1000 + i),
+      title, price, endsAt: now + dt, location: loc, zip: loc.slice(-5), status, myMaxBid: my, miles,
+      watched: true, finalPrice: status === "won" || status === "lost" ? price : null,
+      pickupBy: status === "won" ? now + (i === 7 ? 4 : 6) * D : null, pickupBySource: status === "won" ? "page" : null,
+      notes: i === 0 ? "Check rust on frame" : "", lastChecked: now - 12 * 60000 });
+    m.set(r.id, r);
+  });
+})();
+
+</script>
+  <script>
+// One-time migration (M2.4): the v0.1/v0.2 chrome.storage.local keys
+// `watchlist` and `notes` become auction records in the IndexedDB store.
+// Also used to import a v0.2 backup file into v0.3+.
+// Plain script; needs GHSites (src/sites/registry.js) and a registered adapter.
+(function () {
+  if (globalThis.GHMigrate) return;
+  const LEGACY_SITE = "govdeals";   // every pre-M2 record came from GovDeals
+
+  // Old watchlist item / note -> record id.
+  function idFor(key, url) {
+    const fromUrl = url && globalThis.GHSites ? GHSites.recordId(url) : null;
+    return fromUrl || `${LEGACY_SITE}:${key}`;
+  }
+
+  // { watchlist, notes } (old shapes) -> [partial record]
+  function fromLegacy({ watchlist = {}, notes = {} } = {}) {
+    const out = new Map();
+    for (const [key, w] of Object.entries(watchlist || {})) {
+      if (!w) continue;
+      const id = idFor(w.key || key, w.url);
+      const ended = w.endsAt && w.endsAt < Date.now();
+      out.set(id, {
+        id, site: id.split(":")[0], key: id.slice(id.indexOf(":") + 1), url: w.url,
+        title: w.title, location: w.location, zip: w.zip, price: w.price, currency: w.currency,
+        endsAt: w.endsAt, premiumPct: w.premiumPct, miles: w.miles,
+        highBidder: w.highBidder, pickupOnly: w.pickupOnly,
+        watched: true,
+        status: ended ? "ended" : w.highBidder ? "winning" : (w.myBid && w.price > w.myBid) ? "outbid" : "watching",
+        myMaxBid: w.myBid ?? null,
+        firstSeen: w.added, lastChecked: w.lastChecked,
+        alerts: { outbidAt: w.alertedOutbidAt, ending: !!w.alertedEnding },
+        history: [{ at: Date.now(), from: null, to: "watching", why: "migrated from v0.2 watchlist" }]
+      });
+    }
+    for (const [key, n] of Object.entries(notes || {})) {
+      if (!n || !n.text) continue;
+      const id = idFor(key, n.url);
+      const r = out.get(id) || {
+        id, site: id.split(":")[0], key: id.slice(id.indexOf(":") + 1), url: n.url, title: n.title,
+        watched: false, status: "watching", history: [{ at: Date.now(), from: null, to: "watching", why: "migrated from v0.2 notes" }]
+      };
+      r.notes = n.text;
+      r.notesUpdated = n.updated ?? null;
+      out.set(id, r);
+    }
+    return [...out.values()];
+  }
+
+  // Run once: copy legacy keys into the store, keep the originals under
+  // `legacyV02` (removed in a later version), set storeVersion = 1.
+  async function run() {
+    const s = await chrome.storage.local.get(["storeVersion", "watchlist", "notes"]);
+    if ((s.storeVersion || 0) >= 1) return { migrated: 0, skipped: true };
+    const recs = fromLegacy(s);
+    // Merge with anything already in the store (never overwrite newer data).
+    const merged = [];
+    for (const r of recs) {
+      const cur = await GHStore.get(r.id);
+      merged.push(cur ? { ...r, ...cur, notes: cur.notes || r.notes, myMaxBid: cur.myMaxBid ?? r.myMaxBid } : r);
+    }
+    if (merged.length) await GHStore.putMany(merged);
+    await chrome.storage.local.set({ storeVersion: 1, legacyV02: { watchlist: s.watchlist || {}, notes: s.notes || {}, at: Date.now() } });
+    await chrome.storage.local.remove(["watchlist", "notes"]);
+    return { migrated: merged.length };
+  }
+
+  globalThis.GHMigrate = { fromLegacy, run, LEGACY_SITE };
+})();
+
+</script>
+  <script>
+// Dashboard queries (M4): keyword index, search, show/hide filters, sorting,
+// stats and CSV. Pure functions over plain record objects (src/core/store.js
+// shape), no I/O, so they run the same in the dashboard and in Node tests.
+//
+//   const ix = GHQuery.buildIndex(records);           // once per data change
+//   const { rows, total, ms } = GHQuery.run(ix, q);   // per keystroke
+//
+// q = {
+//   text: "ford truck",                 // AND of word prefixes over title, notes, tags, location, category, site
+//   filters: {                          // each optional; mode "show" keeps matches, "hide" drops them
+//     site:     { mode: "show", values: ["govdeals"] },
+//     status:   { mode: "hide", values: ["lost", "ended"] },
+//     category: { mode: "show", values: ["Trucks"] },
+//     tag:      { mode: "show", values: ["project"] },
+//     price:    { mode: "show", min: 100, max: 5000 },     // price, or final price once settled
+//     ends:     { mode: "show", from: <ms>, to: <ms> },    // endsAt
+//     miles:    { mode: "show", max: 80 }
+//   },
+//   watchedOnly: false, showHidden: false,
+//   sort: { key: "endsAt", dir: "asc" }
+// }
+(function () {
+  if (globalThis.GHQuery) return;
+
+  const words = (s) => String(s || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 1);
+  function recordWords(r) {
+    return new Set([...(r.keywords || []), ...words(r.title), ...words(r.notes), ...words(r.location),
+      ...words(r.category), ...(r.tags || []).flatMap(words), ...words(r.site)]);
+  }
+
+  // Inverted index: word -> Set of record ids, plus the sorted word list for prefix lookups.
+  function buildIndex(records) {
+    const byId = new Map(), map = new Map();
+    for (const r of records) {
+      byId.set(r.id, r);
+      for (const w of recordWords(r)) {
+        let set = map.get(w);
+        if (!set) map.set(w, (set = new Set()));
+        set.add(r.id);
+      }
+    }
+    return { byId, map, sorted: [...map.keys()].sort(), records };
+  }
+
+  // Ids whose words start with prefix p (binary search over the sorted list).
+  function idsForPrefix(ix, p) {
+    const out = new Set();
+    let lo = 0, hi = ix.sorted.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (ix.sorted[mid] < p) lo = mid + 1; else hi = mid; }
+    for (let i = lo; i < ix.sorted.length && ix.sorted[i].startsWith(p); i++) for (const id of ix.map.get(ix.sorted[i])) out.add(id);
+    return out;
+  }
+
+  function textMatch(ix, text) {
+    const toks = words(text);
+    if (!toks.length) return null;            // null = no text filter
+    let acc = null;
+    for (const t of toks.sort((a, b) => b.length - a.length)) {   // most selective first
+      const ids = idsForPrefix(ix, t);
+      acc = acc ? new Set([...acc].filter((id) => ids.has(id))) : ids;
+      if (!acc.size) break;
+    }
+    return acc;
+  }
+
+  const lc = (s) => String(s ?? "").toLowerCase();
+  const effPrice = (r) => (r.finalPrice != null ? r.finalPrice : r.price);
+  // Does record r match one filter's condition (ignoring show/hide)?
+  const MATCH = {
+    site: (r, f) => f.values.includes(r.site),
+    status: (r, f) => f.values.includes(r.status),
+    category: (r, f) => f.values.map(lc).includes(lc(r.category)),
+    tag: (r, f) => (r.tags || []).some((t) => f.values.map(lc).includes(lc(t))),
+    price: (r, f) => { const p = effPrice(r); return p != null && (f.min == null || p >= f.min) && (f.max == null || p <= f.max); },
+    ends: (r, f) => r.endsAt != null && (f.from == null || r.endsAt >= f.from) && (f.to == null || r.endsAt <= f.to),
+    miles: (r, f) => r.miles != null && (f.max == null || r.miles <= f.max)
+  };
+  const FILTER_KEYS = Object.keys(MATCH);
+  // A filter with nothing to test (no values / no bounds) is ignored.
+  function active(key, f) {
+    if (!f) return false;
+    if (["site", "status", "category", "tag"].includes(key)) return Array.isArray(f.values) && f.values.length > 0;
+    if (key === "price") return f.min != null || f.max != null;
+    if (key === "ends") return f.from != null || f.to != null;
+    if (key === "miles") return f.max != null;
+    return false;
+  }
+
+  const SORTS = {
+    endsAt: (r) => r.endsAt ?? Infinity, price: (r) => effPrice(r) ?? -Infinity, title: (r) => lc(r.title),
+    status: (r) => r.status, site: (r) => r.site, myMaxBid: (r) => r.myMaxBid ?? -Infinity,
+    finalPrice: (r) => r.finalPrice ?? -Infinity, miles: (r) => r.miles ?? Infinity, firstSeen: (r) => r.firstSeen ?? 0,
+    location: (r) => lc(r.location)
+  };
+
+  function run(ix, q = {}) {
+    const t0 = (globalThis.performance || Date).now();
+    const hits = textMatch(ix, q.text);
+    const fs = Object.entries(q.filters || {}).filter(([k, f]) => MATCH[k] && active(k, f));
+    let rows = [];
+    const src = hits ? [...hits].map((id) => ix.byId.get(id)) : ix.records;
+    for (const r of src) {
+      if (!q.showHidden && r.hidden) continue;
+      if (q.watchedOnly && !r.watched) continue;
+      let ok = true;
+      for (const [k, f] of fs) { const m = MATCH[k](r, f); if (f.mode === "hide" ? m : !m) { ok = false; break; } }
+      if (ok) rows.push(r);
+    }
+    const s = q.sort || { key: "endsAt", dir: "asc" };
+    const key = SORTS[s.key] || SORTS.endsAt, dir = s.dir === "desc" ? -1 : 1;
+    rows.sort((a, b) => { const x = key(a), y = key(b); return x < y ? -dir : x > y ? dir : 0; });
+    return { rows, total: ix.records.length, ms: (globalThis.performance || Date).now() - t0 };
+  }
+
+  // Values (with counts) for building filter pickers.
+  function facets(records) {
+    const f = { site: new Map(), status: new Map(), category: new Map(), tag: new Map() };
+    const inc = (m, k) => k && m.set(k, (m.get(k) || 0) + 1);
+    for (const r of records) { inc(f.site, r.site); inc(f.status, r.status); inc(f.category, r.category); (r.tags || []).forEach((t) => inc(f.tag, t)); }
+    return Object.fromEntries(Object.entries(f).map(([k, m]) => [k, [...m].sort((a, b) => b[1] - a[1]).map(([value, count]) => ({ value, count }))]));
+  }
+
+  // Stats strip (M4.6). Win rate counts settled auctions you bid on (won / (won + lost)).
+  function stats(records) {
+    const byStatus = { watching: 0, bidding: 0, winning: 0, outbid: 0, won: 0, lost: 0, ended: 0 };
+    let wonSpend = 0;
+    for (const r of records) {
+      if (r.status in byStatus) byStatus[r.status]++;
+      if (r.status === "won") wonSpend += effPrice(r) || 0;
+    }
+    const settled = byStatus.won + byStatus.lost;
+    return { total: records.length, byStatus, wonSpend, settled, winRate: settled ? byStatus.won / settled : null,
+      active: byStatus.bidding + byStatus.winning + byStatus.outbid };
+  }
+
+  // ---------- CSV (M4.7) ----------
+  const CSV_COLS = ["id", "site", "key", "url", "title", "status", "watched", "hidden", "price", "currency", "myMaxBid",
+    "finalPrice", "endsAt", "location", "zip", "miles", "category", "tags", "notes", "firstSeen", "lastChecked"];
+  const iso = (ms) => (ms == null ? "" : new Date(ms).toISOString());
+  function cell(v) {
+    const s = v == null ? "" : String(v);
+    return /[",\r\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + (/^[=+\-@]/.test(s) ? "'" : "") + s.replace(/"/g, '""') + '"' : s;
+  }
+  function toCSV(records) {
+    const lines = [CSV_COLS.join(",")];
+    for (const r of records) {
+      lines.push(CSV_COLS.map((c) => cell(
+        c === "endsAt" || c === "firstSeen" || c === "lastChecked" ? iso(r[c])
+          : c === "tags" ? (r.tags || []).join("; ") : r[c])).join(","));
+    }
+    return lines.join("\r\n") + "\r\n";
+  }
+  function parseCSV(text) {
+    const rows = []; let row = [], f = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ",") { row.push(f); f = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+      else f += c;
+    }
+    if (f || row.length) { row.push(f); rows.push(row); }
+    return rows.filter((r) => r.length > 1 || r[0]);
+  }
+  // CSV text -> partial records (only rows with an id like "site:key").
+  function fromCSV(text) {
+    const [head, ...rows] = parseCSV(String(text).replace(/^﻿/, ""));
+    if (!head) return [];
+    const idx = Object.fromEntries(head.map((h, i) => [h.trim(), i]));
+    const num = (v) => (v === "" || v == null ? null : isNaN(+v) ? null : +v);
+    const ms = (v) => { if (!v) return null; const t = Date.parse(v); return isNaN(t) ? null : t; };
+    const unq = (v) => (v && v[0] === "'" && /^'[=+\-@]/.test(v) ? v.slice(1) : v);
+    const out = [];
+    for (const r of rows) {
+      const g = (k) => (idx[k] == null ? undefined : unq(r[idx[k]]));
+      const id = g("id");
+      if (!id || !id.includes(":")) continue;
+      const [site, ...rest] = id.split(":");
+      out.push({
+        // Only web links: an imported file must not smuggle in javascript: URLs.
+        id, site: g("site") || site, key: g("key") || rest.join(":"), url: /^https?:\/\//i.test(g("url") || "") ? g("url") : "", title: g("title") || "",
+        status: g("status") || "watching", watched: g("watched") === "true", hidden: g("hidden") === "true",
+        price: num(g("price")), currency: g("currency") || "USD", myMaxBid: num(g("myMaxBid")), finalPrice: num(g("finalPrice")),
+        endsAt: ms(g("endsAt")), location: g("location") || "", zip: g("zip") || null, miles: num(g("miles")),
+        category: g("category") || "", tags: (g("tags") || "").split(";").map((t) => t.trim()).filter(Boolean),
+        notes: g("notes") || "", firstSeen: ms(g("firstSeen")) ?? undefined, lastChecked: ms(g("lastChecked"))
+      });
+    }
+    return out;
+  }
+
+  globalThis.GHQuery = { buildIndex, run, facets, stats, toCSV, fromCSV, parseCSV, FILTER_KEYS, SORT_KEYS: Object.keys(SORTS), words };
+})();
+
+</script>
+  <script>
+// Cross-site search (M8): which sites to search and how, plus the filters,
+// hide list and "what's new" logic shared by the background worker and the
+// dashboard. Pure functions, no chrome.* calls, so the unit tests can run
+// them. Plain script: loaded by the dashboard and imported by the background.
+(function () {
+  if (globalThis.GHXSearch) return;
+
+  // One plan step per site: { id, name, mode, url, why }.
+  //   mode "fetch" | "tab" | "visible" (see GHSites.searchUrl) or null with
+  //   why = "disabled" | "manual" (no keyword link: open the site's search)
+  //   | "not-background" (scheduled check on a site whose terms bar it).
+  // opts.background: a saved-search check nobody is watching. Only sites that
+  // allow background reads (capability alerts) and aren't "visible" take part.
+  function plan(sites, q, enabledIds, opts = {}) {
+    const enabled = new Set(enabledIds || []);
+    const only = opts.siteIds && opts.siteIds.length ? new Set(opts.siteIds) : null;
+    const out = [];
+    for (const s of sites) {
+      if (!enabled.has(s.id) || (only && !only.has(s.id))) continue;
+      const mode = GHSites.searchMode(s);
+      const url = mode ? GHSites.searchUrl(s, q) : null;
+      const home = (s.search && s.search.home) || null;
+      let why = null;
+      if (!mode) why = "manual";
+      else if (opts.background && (mode === "visible" || !s.capabilities?.alerts)) why = "not-background";
+      out.push({ id: s.id, name: s.name, mode: why ? null : mode, url: why === "manual" ? home : url, why });
+    }
+    return out;
+  }
+
+  // Words in the query that a result title must hold (all of them), so a
+  // site that pads its results with loosely related lots doesn't flood the list.
+  const words = (q) => String(q || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+
+  // Filters: { sites: [ids] | null, minPrice, maxPrice, endsWithinH, maxMiles,
+  //   hideUnknownMiles (with maxMiles: also drop lots whose distance is unknown),
+  //   hidePickupOnly, strict (every query word in the title), showHidden }
+  // hidden: { recordId: {...} } from chrome.storage.local.searchHidden.
+  function filter(results, f = {}, hidden = {}, q = "", now = Date.now()) {
+    const ws = f.strict ? words(q) : [];
+    const sites = f.sites && f.sites.length ? new Set(f.sites) : null;
+    const num = (v) => (v === "" || v == null || isNaN(+v) ? null : +v);
+    const min = num(f.minPrice), max = num(f.maxPrice), within = num(f.endsWithinH), miles = num(f.maxMiles);
+    return results.filter((r) => {
+      if (!f.showHidden && ((r.id && hidden[r.id]) || r.hidden)) return false;
+      if (sites && !sites.has(r.site)) return false;
+      if (min != null && (r.price == null || r.price < min)) return false;
+      if (max != null && (r.price == null || r.price > max)) return false;
+      if (within != null && (r.endsAt == null || r.endsAt < now || r.endsAt > now + within * 36e5)) return false;
+      if (miles != null && (r.miles == null ? !!f.hideUnknownMiles : r.miles > miles)) return false;  // unknown stays unless asked
+      if (f.hidePickupOnly && r.pickupOnly) return false;
+      if (ws.length) { const t = String(r.title || "").toLowerCase(); if (!ws.every((w) => t.includes(w))) return false; }
+      return true;
+    });
+  }
+
+  const SORTS = {
+    ending: (a, b) => (a.endsAt ?? Infinity) - (b.endsAt ?? Infinity),
+    priceLow: (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity),
+    priceHigh: (a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity),
+    nearest: (a, b) => (a.miles ?? Infinity) - (b.miles ?? Infinity),
+    site: (a, b) => String(a.site).localeCompare(String(b.site)) || SORTS.ending(a, b)
+  };
+  function sort(results, key = "ending") {
+    return [...results].sort(SORTS[key] || SORTS.ending);
+  }
+
+  // Results from every site into one list: one row per auction (record id),
+  // ended auctions dropped.
+  function merge(lists, now = Date.now()) {
+    const seen = new Map();
+    for (const r of lists.flat()) {
+      if (!r || !r.id || seen.has(r.id)) continue;
+      if (r.endsAt != null && r.endsAt < now - 60000) continue;
+      seen.set(r.id, r);
+    }
+    return [...seen.values()];
+  }
+
+  // Saved-search alerts: results not seen before. Returns { fresh, seen }.
+  // The first check of a search only records what's there (no alert flood).
+  function fresh(results, seenIds = [], firstRun = false) {
+    const seen = new Set(seenIds);
+    const out = [];
+    for (const r of results) {
+      if (!r.id || seen.has(r.id)) continue;
+      seen.add(r.id);
+      if (!firstRun) out.push(r);
+    }
+    return { fresh: out, seen: [...seen].slice(-2000) };
+  }
+
+  globalThis.GHXSearch = { plan, filter, sort, merge, fresh, words, SORTS: Object.keys(SORTS) };
+})();
+
+</script>
+  <script>
+const { getSettings, trueCost, money, timeLeft } = GH;
+const $ = (id) => document.getElementById(id);
+const send = (m) => chrome.runtime.sendMessage(m);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ago = (t) => (t ? Math.round((Date.now() - t) / 60000) + " min ago" : "never");
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+// ---------- toast (replaces alert/confirm/prompt) ----------
+let toastTimer;
+function toast(msg, bad) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "show" + (bad ? " bad" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = ""), 4000);
+}
+
+// ---------- download helper ----------
+function download(name, text, type) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+}
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+// ---------- tabs ----------
+function showTab() {
+  // Old #watchlist links land on Auctions with the Watching view.
+  if (location.hash === "#watchlist") { history.replaceState(null, "", "#auctions"); applyView("watching"); }
+  const id = (location.hash || "#auctions").slice(1);
+  document.querySelectorAll("section").forEach((s) => s.classList.toggle("active", s.id === id));
+  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", a.hash === "#" + id));
+  if (id === "searches") send({ type: "clearNew" });
+}
+window.addEventListener("hashchange", showTab);
+
+// ---------- auctions: state ----------
+const PAGE = 300;
+const defaultQ = () => ({ text: "", filters: {}, watchedOnly: false, showHidden: false, sort: { key: "endsAt", dir: "asc" } });
+let records = [], ix = GHQuery.buildIndex([]), settings = null;
+let currentQ = defaultQ(), result = { rows: [], total: 0, ms: 0 };
+let lastQueryMs = 0, limit = PAGE, activeView = "all", customViews = {}, facetSig = "";
+
+const STATUS_LABEL = { watching: "Watching", bidding: "Bidding", winning: "Winning", outbid: "Outbid", won: "Won", lost: "Lost", ended: "Ended" };
+const CLOSED = new Set(["won", "lost", "ended"]);
+const FILTER_LISTS = [["site", "Site"], ["status", "Status"], ["category", "Category"], ["tag", "Tag"]];
+const siteName = (id) => (globalThis.GHSites && GHSites.byId(id)?.name) || id || "—";
+const labelFor = (key, v) => (key === "site" ? siteName(v) : key === "status" ? STATUS_LABEL[v] || v : v);
+
+// ---------- saved views (M4.5) ----------
+function builtinViews() {
+  const d = new Date(), monthStart = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  return {
+    all: { name: "All", q: {} },
+    watching: { name: "Watching", q: { watchedOnly: true } },
+    bidding: { name: "Bidding now", q: { filters: { status: { mode: "show", values: ["bidding", "winning", "outbid"] } } } },
+    wonMonth: { name: "Won this month", q: { filters: { status: { mode: "show", values: ["won"] }, ends: { mode: "show", from: monthStart } } } },
+    lost: { name: "Lost", q: { filters: { status: { mode: "show", values: ["lost"] } } } }
+  };
+}
+function applyView(id) {
+  const v = builtinViews()[id] || customViews[id];
+  if (!v) return;
+  activeView = id;
+  setQuery({ ...defaultQ(), ...JSON.parse(JSON.stringify(v.q || {})) }, true);
+}
+function renderViews() {
+  const b = builtinViews(), typed = $("viewName")?.value || "", hadFocus = document.activeElement?.id === "viewName";
+  const btn = (id, v, custom) => `<span class="view ${id === activeView ? "on" : ""}"><button class="secondary small" data-view="${esc(id)}">${esc(v.name)}</button>${custom ? `<button class="x" data-delview="${esc(id)}" title="Delete view" aria-label="Delete view ${esc(v.name)}">×</button>` : ""}</span>`;
+  $("views").innerHTML = Object.entries(b).map(([id, v]) => btn(id, v, false)).join("") +
+    Object.entries(customViews).map(([id, v]) => btn(id, v, true)).join("") +
+    `<span class="saveview"><input id="viewName" placeholder="View name" maxlength="40"><button id="saveView" class="small">Save view</button></span>`;
+  $("viewName").value = typed;
+  if (hadFocus) $("viewName").focus();
+}
+$("views").addEventListener("click", async (e) => {
+  const t = e.target;
+  if (t.dataset.view) return applyView(t.dataset.view);
+  if (t.dataset.delview) {
+    delete customViews[t.dataset.delview];
+    if (activeView === t.dataset.delview) activeView = null;
+    await chrome.storage.local.set({ views: customViews });
+    renderViews();
+  }
+  if (t.id === "saveView") {
+    const name = $("viewName").value.trim();
+    if (!name) return toast("Enter a name for the view.", true);
+    const id = "v" + Date.now().toString(36);
+    customViews[id] = { name, q: JSON.parse(JSON.stringify(currentQ)) };
+    activeView = id;
+    await chrome.storage.local.set({ views: customViews });
+    renderViews(); toast(`Saved view "${name}".`);
+  }
+});
+
+// ---------- auctions: query + render ----------
+// Apply a new query object, sync the controls to it and render.
+function setQuery(q, fromView) {
+  currentQ = { ...defaultQ(), ...q, filters: { ...(q.filters || {}) } };
+  if (!fromView) activeView = null;
+  limit = PAGE;
+  syncControls();
+  runQuery();
+}
+// A user edit of the query: drop the active-view highlight and re-run.
+function userChanged() { activeView = null; limit = PAGE; renderViews(); runQuery(); }
+
+function runQuery() {
+  result = GHQuery.run(ix, currentQ);
+  lastQueryMs = result.ms;
+  render();
+}
+
+function renderStats() {
+  const s = GHQuery.stats(records.filter((r) => !r.hidden));
+  const chips = Object.keys(STATUS_LABEL).map((k) => `<button class="chip" data-status="${k}">${STATUS_LABEL[k]} <b>${s.byStatus[k]}</b></button>`).join("");
+  $("stats").innerHTML = chips +
+    `<span class="stat">Active bids <b>${s.active}</b></span><span class="stat">Won spend <b>${money(s.wonSpend)}</b></span>` +
+    `<span class="stat">Win rate <b>${s.winRate == null ? "—" : Math.round(s.winRate * 100) + "%"}</b></span>`;
+}
+$("stats").addEventListener("click", (e) => {
+  const st = e.target.closest("[data-status]")?.dataset.status;
+  if (!st) return;
+  const cur = currentQ.filters.status;
+  const same = cur && cur.mode === "show" && cur.values.length === 1 && cur.values[0] === st;
+  if (same) delete currentQ.filters.status; else currentQ.filters.status = { mode: "show", values: [st] };
+  syncControls(); userChanged();
+});
+
+// Budget cap (M10.3): what's riding on open bids, against your limit.
+async function renderBudget() {
+  const c = await send({ type: "budgetItems" }).catch(() => null);
+  if (!c || !settings) return;
+  const cap = +settings.budgetCap || 0;
+  const over = cap > 0 && c.total > cap;
+  $("budgetLine").innerHTML = !c.items.length && !cap ? "" :
+    `<span class="stat ${over ? "far" : ""}">On open bids <b>${money(c.total)}</b>${cap ? ` of your <b>${money(cap)}</b> budget${over ? ` · <b>${money(c.total - cap)} over</b>` : ` · ${money(cap - c.total)} left`}` : ` · <a href="#settings">set a budget</a>`}</span>` +
+    (c.items.length ? ` <span class="hint">${c.items.slice(0, 5).map((x) => `${esc(x.title || x.url).slice(0, 40)} ${money(x.amount)}`).join(" · ")}${c.items.length > 5 ? ` · +${c.items.length - 5} more` : ""}</span>` : "");
+}
+
+function rowHtml(it) {
+  const s = settings;
+  const cost = it.price != null ? trueCost(it.price, it.premiumPct != null ? { ...s, buyerPremiumPct: it.premiumPct } : s, it.miles ?? null).total : null;
+  const label = STATUS_LABEL[it.status] || "—";
+  const cls = { winning: "status-win", won: "status-win", outbid: "status-out", lost: "status-out" }[it.status];
+  const status = cls ? `<span class="${cls}">${label}</span>` : label;
+  const ends = CLOSED.has(it.status) ? (it.endsAt ? new Date(it.endsAt).toLocaleDateString() : "—") : timeLeft(it.endsAt);
+  return `<tr data-key="${esc(it.id)}" class="${it.hidden ? "is-hidden" : ""}">
+    <td>${esc(siteName(it.site))}</td>
+    <td class="title"><a href="${/^https?:\/\//i.test(it.url || "") ? esc(it.url) : "#"}" target="_blank" rel="noopener">${esc(it.title || it.url)}</a></td>
+    <td>${status}</td>
+    <td class="num">${money(it.price)}</td>
+    <td class="num"><b>${money(cost)}</b></td>
+    <td><input type="number" class="mybid" min="0" value="${esc(it.myMaxBid ?? "")}" placeholder="$"></td>
+    <td class="num">${money(it.finalPrice)}</td>
+    <td class="num">${esc(ends)}</td>
+    <td>${esc(it.location || "—")}</td>
+    <td class="num ${it.miles != null && it.miles > s.maxMiles ? "far" : ""}">${it.miles ?? "—"}</td>
+    <td><input class="tags" value="${esc((it.tags || []).join(", "))}" placeholder="tags"></td>
+    <td class="acts"><button class="secondary small" data-act="watch">${it.watched ? "Unwatch" : "Watch"}</button>
+      <button class="secondary small" data-act="hide">${it.hidden ? "Unhide" : "Hide"}</button>
+      <button class="danger small" data-act="rm">Remove</button></td></tr>`;
+}
+
+function render() {
+  if (!settings) return;
+  const rows = result.rows, shown = rows.slice(0, limit);
+  $("auctionRows").innerHTML = rows.length ? shown.map(rowHtml).join("")
+    : `<tr><td colspan="12" class="empty">${records.length ? "No auctions match." : "Nothing here yet. Watch a listing on a supported site."}</td></tr>`;
+  $("count").textContent = `${rows.length} of ${result.total} auctions · ${lastQueryMs.toFixed(1)} ms`;
+  $("more").hidden = rows.length <= limit;
+  $("more").textContent = `Show ${PAGE} more`;
+  if (document.activeElement !== $("q") && $("q").value !== currentQ.text) $("q").value = currentQ.text || "";
+  // Sort arrows
+  document.querySelectorAll("th[data-sort]").forEach((th) => {
+    const on = th.dataset.sort === currentQ.sort.key;
+    th.classList.toggle("sorted", on);
+    th.dataset.arrow = on ? (currentQ.sort.dir === "desc" ? " ▼" : " ▲") : "";
+  });
+  renderViews();
+}
+
+// ---------- filter panel ----------
+function ymd(ms) { if (ms == null) return ""; const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+// Build the panel from facets + current query. Skipped while typing unless forced.
+function syncControls(force = true) {
+  const f = GHQuery.facets(records);
+  const sig = JSON.stringify(f);
+  if (!force && sig === facetSig && $("filters").firstChild) return;
+  facetSig = sig;
+  const fl = currentQ.filters;
+  const lists = FILTER_LISTS.map(([key, title]) => {
+    const cur = fl[key] || { mode: "show", values: [] };
+    const vals = new Set(key === "category" || key === "tag" ? cur.values.map((v) => v.toLowerCase()) : cur.values);
+    const items = f[key].map(({ value, count }) => {
+      const on = vals.has(key === "category" || key === "tag" ? value.toLowerCase() : value);
+      return `<label class="opt"><input type="checkbox" data-fk="${key}" value="${esc(value)}" ${on ? "checked" : ""}> ${esc(labelFor(key, value))} <span class="hint">${count}</span></label>`;
+    }).join("") || `<span class="hint">none</span>`;
+    return `<fieldset><legend>${title} <select data-mode="${key}" title="Show or hide the checked values"><option value="show" ${cur.mode !== "hide" ? "selected" : ""}>Show</option><option value="hide" ${cur.mode === "hide" ? "selected" : ""}>Hide</option></select></legend><div class="opts">${items}</div></fieldset>`;
+  }).join("");
+  const p = fl.price || {}, e = fl.ends || {}, m = fl.miles || {};
+  $("filters").innerHTML = `<div class="flists">${lists}</div>
+    <div class="franges">
+      <label>Price $ <input id="fPmin" type="number" min="0" placeholder="min" value="${esc(p.min ?? "")}"> – <input id="fPmax" type="number" min="0" placeholder="max" value="${esc(p.max ?? "")}"></label>
+      <label>Ends <input id="fEfrom" type="date" value="${ymd(e.from)}"> – <input id="fEto" type="date" value="${ymd(e.to)}"></label>
+      <label>Max miles <input id="fMiles" type="number" min="0" placeholder="any" value="${esc(m.max ?? "")}"></label>
+      <label class="check"><input id="fWatched" type="checkbox" ${currentQ.watchedOnly ? "checked" : ""}> Watched only</label>
+      <label class="check"><input id="fHidden" type="checkbox" ${currentQ.showHidden ? "checked" : ""}> Show hidden</label>
+      <button id="clearFilters" class="secondary small">Clear filters</button>
+    </div>`;
+}
+// Read the panel controls back into currentQ.filters.
+function readFilters() {
+  const fl = {};
+  for (const [key] of FILTER_LISTS) {
+    const values = [...$("filters").querySelectorAll(`input[data-fk="${key}"]:checked`)].map((c) => c.value);
+    if (values.length) fl[key] = { mode: $("filters").querySelector(`select[data-mode="${key}"]`).value, values };
+  }
+  const num = (id) => { const v = $(id).value; return v === "" || isNaN(+v) ? null : +v; };
+  const pmin = num("fPmin"), pmax = num("fPmax");
+  if (pmin != null || pmax != null) fl.price = { mode: "show", min: pmin, max: pmax };
+  const day = (id, end) => { const v = $(id).value; if (!v) return null; const [y, mo, d] = v.split("-").map(Number); return new Date(y, mo - 1, d, end ? 23 : 0, end ? 59 : 0, end ? 59 : 0, end ? 999 : 0).getTime(); };
+  const from = day("fEfrom", false), to = day("fEto", true);
+  if (from != null || to != null) fl.ends = { mode: "show", from, to };
+  const mi = num("fMiles");
+  if (mi != null) fl.miles = { mode: "show", max: mi };
+  currentQ.filters = fl;
+  currentQ.watchedOnly = $("fWatched").checked;
+  currentQ.showHidden = $("fHidden").checked;
+}
+const onFilterInput = () => { readFilters(); userChanged(); };
+$("filters").addEventListener("change", onFilterInput);
+$("filters").addEventListener("input", debounce((e) => { if (e.target.type === "number") onFilterInput(); }, 200));
+$("filters").addEventListener("click", (e) => {
+  if (e.target.id === "clearFilters") { currentQ = { ...defaultQ(), text: currentQ.text, sort: currentQ.sort }; syncControls(); userChanged(); }
+});
+
+// ---------- toolbar ----------
+$("q").addEventListener("input", debounce(() => { currentQ.text = $("q").value; userChanged(); }, 80));
+$("more").onclick = () => { limit += PAGE; render(); };
+$("exportCsv").onclick = () => download(`gavelhawk-auctions-${today()}.csv`, GHQuery.toCSV(result.rows), "text/csv");
+$("exportJson").onclick = () => download(`gavelhawk-auctions-${today()}.json`,
+  JSON.stringify({ format: "gavelhawk", version: 3, exported: new Date().toISOString(), records: result.rows }, null, 2), "application/json");
+
+// Sortable headers: click to sort, click again to flip.
+document.querySelector("#auctions thead").addEventListener("click", (e) => {
+  const key = e.target.closest("th[data-sort]")?.dataset.sort;
+  if (!key) return;
+  const s = currentQ.sort;
+  currentQ.sort = { key, dir: s.key === key && s.dir === "asc" ? "desc" : "asc" };
+  userChanged();
+});
+
+// Row actions (event delegation).
+$("auctionRows").addEventListener("click", async (e) => {
+  const act = e.target.dataset.act, tr = e.target.closest("tr");
+  if (!act || !tr) return;
+  const id = tr.dataset.key;
+  if (act === "watch") await GHStore.update(id, (r) => (r ? { ...r, watched: !r.watched } : undefined));
+  else if (act === "hide") await GHStore.update(id, (r) => (r ? { ...r, hidden: !r.hidden } : undefined));
+  else if (act === "rm") await GHStore.update(id, () => null);
+});
+$("auctionRows").addEventListener("change", async (e) => {
+  const tr = e.target.closest("tr");
+  if (!tr) return;
+  const id = tr.dataset.key;
+  if (e.target.classList.contains("mybid")) {
+    const v = parseFloat(e.target.value) || null;
+    await GHStore.update(id, (r) => (r ? { ...r, myMaxBid: v, alerts: { ...r.alerts, outbidAt: undefined } } : undefined));
+  } else if (e.target.classList.contains("tags")) {
+    const tags = [...new Set(e.target.value.split(",").map((t) => t.trim()).filter(Boolean))];
+    await GHStore.update(id, (r) => (r ? { ...r, tags } : undefined));  // store recomputes keywords
+  }
+});
+
+// Load everything, rebuild the index, re-run the query.
+async function loadAuctions() {
+  settings = await getSettings();
+  records = await GHStore.all();
+  ix = GHQuery.buildIndex(records);
+  renderStats();
+  syncControls(false);   // only rebuilds the panel if the facets changed
+  runQuery();
+  renderNotes();
+}
+const reload = debounce(loadAuctions, 150);
+
+globalThis.__ghDash = {
+  getQuery: () => currentQ,
+  setQuery: (q) => setQuery(q),
+  lastMs: () => lastQueryMs,
+  rowCount: () => result.rows.length,
+  renderedRows: () => $("auctionRows").querySelectorAll("tr[data-key]").length
+};
+
+// ---------- saved searches ----------
+async function renderSearches() {
+  const { searches = {} } = await chrome.storage.local.get("searches");
+  const list = Object.values(searches);
+  const n = list.reduce((a, x) => a + (x.newCount || 0), 0);
+  $("newBadge").hidden = !n; $("newBadge").textContent = n;
+  const safe = (u) => (/^https?:\/\//i.test(u || "") ? esc(u) : "#");
+  // Alert switch and the newest matches, shared by both kinds of search.
+  const extras = (x) => `
+      <label class="check small"><input type="checkbox" class="alertOn" ${x.alert !== false ? "checked" : ""}> Notify me about new lots</label>
+      ${(x.newItems || []).length ? `<div class="newitems"><div class="meta"><b>New matches</b> (newest first)</div><ul>${x.newItems.map((it) => `
+        <li><a href="${safe(it.url)}" target="_blank" rel="noopener">${esc(it.title || it.url)}</a>
+          <span class="meta">${it.site ? esc(siteName(it.site)) + " · " : ""}${it.price != null ? money(it.price) + " · " : ""}${it.miles != null ? esc(it.miles) + " mi · " : ""}found ${esc(new Date(it.at).toLocaleString())}</span></li>`).join("")}</ul>
+        <button class="secondary small clearNew">Clear this list</button></div>` : ""}`;
+  $("searchList").innerHTML = list.length ? list.map((x) => x.kind === "cross" ? `
+    <div class="card" data-id="${esc(x.id)}">
+      <b>${esc(x.name)}</b>
+      <div class="meta">All your sites: "${esc(x.q)}"${x.filters?.maxPrice ? " · under " + money(x.filters.maxPrice) : ""}${x.newCount ? ` · <b>${x.newCount} new</b>` : ""} · checked ${ago(x.lastChecked)}</div>
+      ${extras(x)}
+      <div class="row"><button class="secondary small run">Run now</button>
+      <button class="danger small rm">Delete</button></div>
+    </div>` : `
+    <div class="card" data-id="${esc(x.id)}">
+      <b>${esc(x.name)}</b>
+      <div class="meta">${esc(GHSites.forUrl(x.url)?.name || "")} · ${x.maxPrice ? "Under " + money(x.maxPrice) + " · " : ""}${(x.seen || []).length} seen · checked ${ago(x.lastChecked)}</div>
+      ${extras(x)}
+      <div class="row"><a href="${safe(x.url)}" target="_blank" rel="noopener"><button class="secondary small">Open</button></a>
+      <button class="danger small rm">Delete</button></div>
+    </div>`).join("") : `<div class="empty">No saved searches yet.</div>`;
+}
+$("searchList").addEventListener("change", (e) => {
+  const card = e.target.closest(".card");
+  if (card && e.target.classList.contains("alertOn")) {
+    send({ type: "setSearchAlert", id: card.dataset.id, on: e.target.checked });
+    toast(e.target.checked ? "You'll get a notification for new lots." : "Muted. New lots still show here.");
+  }
+});
+$("searchList").addEventListener("click", async (e) => {
+  const card = e.target.closest(".card");
+  if (!card) return;
+  if (e.target.classList.contains("clearNew")) return send({ type: "clearNewItems", id: card.dataset.id });
+  const { searches = {} } = await chrome.storage.local.get("searches");
+  const x = searches[card.dataset.id];
+  if (e.target.classList.contains("run") && x) {
+    loadXFilters(x.filters || {}, x.siteIds);
+    $("xQ").value = x.q;
+    location.hash = "#search";
+    return runXSearch();
+  }
+  if (!e.target.classList.contains("rm")) return;
+  delete searches[card.dataset.id];
+  await chrome.storage.local.set({ searches });
+});
+$("searchForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (GHSites.forUrl($("sUrl").value.trim()) && !GHSites.can($("sUrl").value.trim(), "alerts"))
+    return toast(GHSites.forUrl($("sUrl").value.trim()).name + "'s terms bar background checks, so saved-search alerts are off for it", true);
+  if (!GHSites.forUrl($("sUrl").value.trim())) return toast("Paste a search URL from a supported site (" + GHSites.all().map((s) => s.name).join(", ") + ")", true);
+  await send({ type: "saveSearch", search: { name: $("sName").value.trim(), url: $("sUrl").value.trim(), maxPrice: parseFloat($("sMax").value) || null } });
+  e.target.reset();
+};
+
+// ---------- scheduled bids ----------
+async function renderBids() {
+  const { bids = {} } = await chrome.storage.local.get("bids");
+  const rows = Object.entries(bids).sort((a, b) => a[1].when - b[1].when);
+  $("bidRows").innerHTML = rows.length ? rows.map(([id, b]) => `
+    <tr data-id="${esc(id)}"><td><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.title || b.url)}</a></td>
+    <td class="num">${money(b.amount)}</td><td class="num">${b.leadSec ? `${esc(b.leadSec)}s before close${b.armed ? " (armed)" : ""}<br>` : ""}${new Date(b.when).toLocaleString()}</td>
+    <td><button class="danger small rm">Cancel</button></td></tr>`).join("")
+    : `<tr><td colspan="4" class="empty">No bids scheduled.</td></tr>`;
+}
+// Last bid or practice run, with what the page had (M9.8). "Copy report"
+// gives text to paste to whoever fixes a site's selectors: no amounts typed,
+// no account details, only element ids, names, classes and labels.
+async function renderLastBid() {
+  const { lastBidResult: r } = await chrome.storage.local.get("lastBidResult");
+  if (!r) { $("lastBid").innerHTML = `<p class="hint">Nothing yet.</p>`; return; }
+  const rep = r.detail && r.detail.report;
+  const row = (k, v) => (v ? `<div><b>${esc(k)}</b> ${esc(v)}</div>` : "");
+  $("lastBid").innerHTML = `
+    <div><b class="${/FAILED/.test(r.title) ? "status-out" : "status-win"}">${esc(r.title)}</b> · ${esc(new Date(r.at).toLocaleString())}</div>
+    <div>${esc(r.message)}</div>
+    ${r.url && /^https?:\/\//i.test(r.url) ? `<div><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a></div>` : ""}
+    ${rep ? `<div class="meta">
+      ${row("Site", GHSites.byId(rep.site)?.name || rep.site)}
+      ${row("Amount box", rep.input || (rep.opener ? "behind " + rep.opener : "not found"))}
+      ${row("Bid button", rep.button || (rep.opener ? "behind " + rep.opener : "not found"))}
+      ${row("Confirm", rep.confirmStep)}
+      ${rep.signInLinkSeen ? row("Note", "the page shows a sign-in link: you may be signed out") : ""}
+      ${rep.candidates && rep.candidates.length ? `<div><b>Bid-like parts on the page</b><ul>${rep.candidates.map((c) => `<li><code>${esc(c)}</code></li>`).join("")}</ul></div>` : ""}
+    </div><button class="secondary small" id="copyBidReport">Copy report</button>` : ""}`;
+  const btn = $("copyBidReport");
+  if (btn) btn.onclick = async () => {
+    const text = [`GavelHawk practice report (${r.title}, ${new Date(r.at).toISOString()})`, r.message,
+      `site: ${rep.site}`, `page: ${rep.url}`, `amount box: ${rep.input || "not found"}`, `bid button: ${rep.button || "not found"}`,
+      `opener: ${rep.opener || "none"}`, `confirm: ${rep.confirmStep}`, `sign-in link seen: ${rep.signInLinkSeen}`,
+      ...(rep.candidates || []).map((c) => `candidate: ${c}`)].join("\n");
+    try { await navigator.clipboard.writeText(text); toast("Report copied."); } catch { toast("Couldn't copy. Select the text instead.", true); }
+  };
+}
+$("bidRows").addEventListener("click", async (e) => {
+  if (e.target.classList.contains("rm")) await send({ type: "cancelBid", id: e.target.closest("tr").dataset.id });
+});
+// Bid form: N seconds before close (reads the exact close from the listing in
+// a hidden tab) or at a set time. The first press asks to confirm; a real bid
+// is only placed by the scheduled run, with you logged in.
+const bidHow = () => {
+  const how = $("bHow").value;
+  $("bLead").hidden = how !== "snipe"; $("bWhen").hidden = how !== "at"; $("bWhen").required = how === "at";
+};
+const KIND_NAME = { now: "Bid now", at: "set-time", snipe: "seconds-before-close" };
+// Why a site can't take this kind of bid, or null if it can (M9).
+function bidBlock(url, kind) {
+  const site = GHSites.forUrl(url);
+  if (!site) return "Enter a listing URL from a supported site";
+  if (GHSites.canBid(site, kind, settings)) return null;
+  if (!site.capabilities?.bid) return `GavelHawk tracks ${site.name} but doesn't bid there. Open the lot and bid on the site.`;
+  if (!GHSites.canBid(site, kind, { bidSites: [site.id] }))
+    return `${site.name} only takes ${GHSites.bidKinds(site).map((k) => KIND_NAME[k]).join(" or ")} bids from GavelHawk (its terms).`;
+  return `Bidding on ${site.name} is off. Turn it on in Settings > Bidding first.`;
+}
+$("bHow").onchange = bidHow;
+// True cost under the bid box, for the amount you type (M10.2).
+const showBidCost = debounce(async () => {
+  const url = $("bUrl").value.trim(), amount = parseFloat($("bAmt").value);
+  if (!GHSites.isListingUrl(url) || !(amount > 0)) { $("bCost").textContent = ""; return; }
+  const c = await send({ type: "costAt", url, amount }).catch(() => null);
+  $("bCost").textContent = c ? GH.costLine(c) + (c.miles == null && c.gasOn ? " Gas left out: distance unknown until you watch the lot." : "") : "";
+}, 250);
+$("bUrl").addEventListener("input", showBidCost);
+$("bAmt").addEventListener("input", showBidCost);
+let bidConfirm = null;
+const resetBidBtn = () => { bidConfirm = null; $("bGo").textContent = "Schedule"; };
+$("bidForm").addEventListener("input", resetBidBtn);
+$("bidForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const url = $("bUrl").value.trim(), amount = parseFloat($("bAmt").value), dryRun = $("bDry").checked;
+  const how = $("bHow").value, snipe = how === "snipe", leadSec = Math.min(60, Math.max(3, parseInt($("bLead").value, 10) || 8));
+  if (!GHSites.isListingUrl(url)) return toast("Enter a listing URL from a supported site", true);
+  settings = settings || await getSettings();
+  const why = bidBlock(url, how);
+  if (why) return toast(why, true);
+  if (!(amount > 0)) return toast("Enter a bid amount", true);
+  const sig = JSON.stringify([url, amount, dryRun, how, leadSec, $("bWhen").value]);
+  if (bidConfirm !== sig) {
+    bidConfirm = sig;
+    const where = GHSites.forUrl(url).name;
+    const b = dryRun ? null : await send({ type: "budget", url, amount }).catch(() => null);
+    $("bGo").textContent = (dryRun ? "Confirm practice run" : how === "now" ? `Confirm ${money(amount)} bid on ${where} now` : `Confirm ${money(amount)} bid`) +
+      (b?.over ? " (over budget)" : "");
+    if (b?.over) { $("bCost").textContent = b.warning; toast(b.warning, true); }
+    return;
+  }
+  resetBidBtn();
+  const rid = GHSites.recordId(url);
+  let title = (rid && (await GHStore.get(rid))?.title) || "";
+  let res;
+  if (how === "now") {
+    res = await send({ type: "scheduleBid", url, amount, now: true, title, dryRun });
+    if (res?.error) return toast(res.error, true);
+    toast(dryRun ? "Practice run: opening the lot. It clicks nothing." : `Bidding ${money(amount)} now. The lot opens in a tab; the result shows in the popup and as a notification.`);
+    e.target.reset(); $("bLead").value = 8; bidHow();
+    return;
+  }
+  if (snipe) {
+    $("bGo").textContent = "Reading close time…"; $("bGo").disabled = true;
+    const end = await send({ type: "getEnd", url }).catch(() => null);
+    $("bGo").textContent = "Schedule"; $("bGo").disabled = false;
+    if (!end || !end.endsAt) return toast("Couldn't read when that auction closes. Try a set time instead.", true);
+    if (end.endsAt - leadSec * 1000 < Date.now() + 60000) return toast("That auction closes too soon to schedule.", true);
+    title = title || end.title || "";
+    res = await send({ type: "scheduleBid", url, amount, leadSec, endsAt: end.endsAt, title, dryRun });
+  } else {
+    const when = new Date($("bWhen").value).getTime();
+    if (!(when > Date.now())) return toast("Pick a future time", true);
+    res = await send({ type: "scheduleBid", url, amount, when, title, dryRun });
+  }
+  if (res?.error) return toast(res.error, true);
+  toast(dryRun ? "Practice run scheduled. It clicks nothing." : `Bid of ${money(amount)} scheduled.`);
+  e.target.reset(); $("bLead").value = 8; bidHow();
+};
+bidHow();
+
+// ---------- notes ----------
+async function renderNotes() {
+  const list = (await GHStore.all()).filter((r) => r.notes).sort((a, b) => (b.notesUpdated || 0) - (a.notesUpdated || 0));
+  $("noteList").innerHTML = list.length ? list.map((n) => `
+    <div class="card" data-key="${esc(n.id)}">
+      <a href="${esc(n.url)}" target="_blank" rel="noopener"><b>${esc(n.title || n.url)}</b></a>
+      <textarea class="note" rows="3">${esc(n.notes)}</textarea>
+      <div class="row"><span class="meta">Edited ${n.notesUpdated ? new Date(n.notesUpdated).toLocaleDateString() : "—"}</span>
+      <button class="danger small rm">Delete</button></div>
+    </div>`).join("") : `<div class="empty">No notes yet.</div>`;
+}
+$("noteList").addEventListener("change", async (e) => {
+  if (!e.target.classList.contains("note")) return;
+  const id = e.target.closest(".card").dataset.key;
+  const text = e.target.value;
+  await GHStore.update(id, (r) => (r ? { ...r, notes: text, notesUpdated: Date.now() } : undefined));
+});
+$("noteList").addEventListener("click", async (e) => {
+  if (!e.target.classList.contains("rm")) return;
+  const id = e.target.closest(".card").dataset.key;
+  // Drop the note; drop the whole record if nothing else is kept on it.
+  await GHStore.update(id, (r) => (!r ? undefined : r.watched || r.myBids.length ? { ...r, notes: "", notesUpdated: Date.now() } : null));
+});
+
+// ---------- settings: your auction sites (M8) ----------
+const MODE_NOTE = { fetch: "searched in the background", tab: "searched in a hidden tab", visible: "you look: opens a normal tab (terms bar automated reading)" };
+function siteNote(site) {
+  const m = GHSites.searchMode(site);
+  const search = m ? MODE_NOTE[m] : "no keyword search link: opens the site's search page";
+  const kinds = GHSites.bidKinds(site);
+  const bid = !kinds.length ? "bid on the site" : site.capabilities.bid === true ? "bidding from GavelHawk"
+    : `bidding from GavelHawk once on in Bidding (${kinds.map((k) => KIND_NAME[k]).join(", ")})`;
+  const alerts = site.capabilities?.alerts ? "" : " · no background checks";
+  return `${search} · ${bid}${alerts}`;
+}
+async function renderSiteList() {
+  const s = await getSettings();
+  $("siteList").innerHTML = GHSites.all().slice().sort((a, b) => a.name.localeCompare(b.name)).map((site) => `
+    <label><input type="checkbox" data-site="${esc(site.id)}" ${s.enabledSites.includes(site.id) ? "checked" : ""}>
+      <b>${esc(site.name)}</b><span class="meta">${esc(siteNote(site))}</span></label>`).join("");
+}
+// Settings > Bidding: sites whose bid flow is built but not yet run signed in (M9).
+async function renderBidSiteList() {
+  const s = await getSettings();
+  const list = GHSites.all().filter((site) => site.capabilities?.bid && site.capabilities.bid !== true)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  $("bidSiteList").innerHTML = list.map((site) => `
+    <label><input type="checkbox" data-bidsite="${esc(site.id)}" ${s.bidSites.includes(site.id) ? "checked" : ""}>
+      <b>Let GavelHawk bid on ${esc(site.name)}</b><span class="meta">${esc(site.bidTerms || "")} Not yet tried signed in.</span></label>`).join("")
+    || `<p class="hint">No sites waiting.</p>`;
+}
+$("bidSiteList").addEventListener("change", async (e) => {
+  const id = e.target.dataset.bidsite;
+  if (!id) return;
+  const cur = await getSettings();
+  const on = new Set(cur.bidSites);
+  if (e.target.checked) on.add(id); else on.delete(id);
+  await chrome.storage.local.set({ settings: { ...cur, bidSites: [...on] } });
+  toast(`Bidding on ${GHSites.byId(id).name} ${e.target.checked ? "on. Try a practice run first." : "off."}`);
+});
+$("siteList").addEventListener("change", async (e) => {
+  const id = e.target.dataset.site;
+  if (!id) return;
+  const cur = await getSettings();
+  const on = new Set(cur.enabledSites);
+  if (e.target.checked) on.add(id); else on.delete(id);
+  await chrome.storage.local.set({ settings: { ...cur, enabledSites: [...on] } });
+  toast(`${GHSites.byId(id).name} ${e.target.checked ? "on" : "off"}.`);
+});
+
+// ---------- settings ----------
+async function loadSettings() {
+  const s = await getSettings(), f = $("settingsForm");
+  for (const [k, v] of Object.entries(s)) {
+    const el = f.elements[k];
+    if (!el) continue;
+    if (el.type === "checkbox") el.checked = !!v; else el.value = v;
+  }
+}
+$("settingsForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target, cur = await getSettings(), next = { ...cur };  // getSettings drops retired keys
+  for (const el of f.elements) {
+    if (!el.name) continue;
+    next[el.name] = el.type === "checkbox" ? el.checked : el.type === "number" ? parseFloat(el.value) || 0 : el.value.trim();
+  }
+  if (next.ushipLink && !GH.ushipOk(next.ushipLink))
+    return toast("The uShip link must be an https link on uship.com (copy it from uShip's affiliate page).", true);
+  if (next.homeZip !== cur.homeZip) {
+    // Distances are relative to home, so clear them to be recalculated.
+    const recs = await GHStore.all();
+    await GHStore.putMany(recs.map((r) => ({ ...r, miles: null })));
+  }
+  await chrome.storage.local.set({ settings: next });
+  $("saved").textContent = "Saved ✓";
+  setTimeout(() => ($("saved").textContent = ""), 2000);
+};
+
+// Backup format 3 (v0.3+): records replace the old watchlist/notes keys.
+$("export").onclick = async () => {
+  const { settings, searches, bids } = await chrome.storage.local.get(["settings", "searches", "bids"]);
+  const records = await GHStore.all();
+  download("gavelhawk-backup.json", JSON.stringify({ format: "gavelhawk", version: 3, exported: new Date().toISOString(),
+    settings, searches, bids, records }, null, 2), "application/json");
+};
+$("import").onchange = async (e) => {
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    if (!data || typeof data !== "object" || !(data.records || data.watchlist || data.notes || data.settings)) throw 0;
+    const keep = ["settings", "searches"];
+    await chrome.storage.local.set(Object.fromEntries(keep.filter((k) => data[k]).map((k) => [k, data[k]])));
+    // v0.3+ backups carry records; v0.1/v0.2 backups carry watchlist + notes.
+    const incoming = Array.isArray(data.records) ? data.records : GHMigrate.fromLegacy(data);
+    const valid = incoming.filter((r) => r && typeof r.id === "string" && r.id.includes(":"));
+    const merged = [];
+    for (const r of valid) merged.push({ ...((await GHStore.get(r.id)) || {}), ...r });
+    if (merged.length) await GHStore.putMany(merged);
+    toast(`Imported ${merged.length} auction${merged.length === 1 ? "" : "s"}. Scheduled bids aren't imported; set those again.`);
+    loadSettings();
+  } catch { toast("That file isn't a GavelHawk backup.", true); }
+  e.target.value = "";
+};
+
+// CSV: export everything, or import rows merged into existing records by id.
+$("exportCsvAll").onclick = async () => download(`gavelhawk-auctions-${today()}.csv`, GHQuery.toCSV(await GHStore.all()), "text/csv");
+$("importCsv").onchange = async (e) => {
+  try {
+    const incoming = GHQuery.fromCSV(await e.target.files[0].text());
+    if (!incoming.length) throw 0;
+    const merged = [];
+    for (const r of incoming) {
+      const clean = Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined));  // don't overwrite with undefined
+      merged.push({ ...((await GHStore.get(r.id)) || {}), ...clean });
+    }
+    await GHStore.putMany(merged);
+    toast(`Imported ${merged.length} auction${merged.length === 1 ? "" : "s"} from CSV.`);
+  } catch { toast("That file isn't a GavelHawk CSV export.", true); }
+  e.target.value = "";
+};
+
+$("checkNow").onclick = async (e) => {
+  e.target.textContent = "Checking…"; e.target.disabled = true;
+  await send({ type: "checkNow" });
+  e.target.textContent = "Check now"; e.target.disabled = false;
+};
+
+// ---------- search all sites (M8) ----------
+// The background runs the search and writes progress to
+// chrome.storage.session "xsearch"; this tab only filters and shows it.
+let xState = null, xHidden = {}, xChosen = null;   // xChosen: site ids ticked for the next search
+const X_TIP = { fetch: "Read in the background, no tab opens.", tab: "Read in a hidden tab that closes by itself.",
+  visible: "Opens in a normal tab for you to look at. Its terms bar automated reading, so GavelHawk doesn't read it.",
+  none: "No keyword search link: Search opens the site's own search page." };
+const X_STATUS = { waiting: "waiting", searching: "searching…", done: "", error: "couldn't read", opened: "opened in a tab",
+  manual: "open site", "not-background": "you look", disabled: "off" };
+async function renderXSites() {
+  const s = await getSettings();
+  const sites = GHSites.all().filter((x) => s.enabledSites.includes(x.id)).sort((a, b) => a.name.localeCompare(b.name));
+  if (xChosen) xChosen = xChosen.filter((id) => s.enabledSites.includes(id));
+  const chosen = new Set(xChosen || sites.map((x) => x.id));
+  const run = xState?.sites || {};
+  $("xSites").innerHTML = sites.length ? sites.map((site) => {
+    const r = run[site.id], mode = GHSites.searchMode(site);
+    const how = { fetch: "", tab: "in a tab", visible: "you look" }[mode] ?? "open site";
+    let st = r ? (r.status === "done" ? `${r.count}` : X_STATUS[r.status] || r.status) : how;
+    if (r?.status === "done" && r.mode === "tab" && mode === "fetch") st += " (via tab)";
+    const cls = r?.status === "error" ? "err" : r?.status === "done" ? "ok" : "";
+    const link = r && !r.mode && r.url ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">open</a>` : "";
+    const tip = r?.error ? `Couldn't read it: ${r.error}` : X_TIP[mode || "none"];
+    return `<label class="xsite" title="${esc(tip)}"><input type="checkbox" data-xsite="${esc(site.id)}" ${chosen.has(site.id) ? "checked" : ""}>${esc(site.name)} <span class="st ${cls}">${esc(st)}</span>${link}</label>`;
+  }).join("") : `<span class="hint">No sites turned on yet. Tap <b>+ Add</b> on a site below, or pick yours in <a href="#settings">Settings</a>.</span>`;
+  // Sites that are off: one tap turns each on, so a new user isn't stuck with GovDeals only.
+  const off = GHSites.all().filter((x) => !s.enabledSites.includes(x.id)).sort((a, b) => a.name.localeCompare(b.name));
+  $("xOff").hidden = !off.length;
+  $("xOff").innerHTML = off.length ? `<span class="hint">Not searched (off):</span>` + off.map((site) =>
+    `<button type="button" class="xadd" data-xadd="${esc(site.id)}" title="Turn on ${esc(site.name)}: ${esc(siteNote(site))}">+ Add ${esc(site.name)}</button>`).join("") : "";
+  const nudge = $("xNudge");
+  nudge.hidden = sites.length > 1;
+  nudge.innerHTML = sites.length === 1
+    ? `You're only searching <b>${esc(sites[0].name)}</b>. GavelHawk starts with GovDeals on; tap <b>+ Add</b> on the sites below to search them too. No account is needed to search, only to bid.`
+    : sites.length === 0 ? `No sites are on. Tap <b>+ Add</b> on the sites below to search them.` : "";
+  const sel = $("xSite"), cur = sel.value;
+  sel.innerHTML = `<option value="">All</option>` + sites.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+  sel.value = sites.some((x) => x.id === cur) ? cur : "";
+}
+$("xOff").addEventListener("click", async (e) => {
+  const id = e.target.dataset.xadd;
+  if (!id) return;
+  const cur = await getSettings();
+  if (cur.enabledSites.includes(id)) return;
+  if (xChosen) xChosen = [...xChosen, id];   // keep a narrowed pick, and include the new site in it
+  await chrome.storage.local.set({ settings: { ...cur, enabledSites: [...cur.enabledSites, id] } });
+  const name = GHSites.byId(id).name, mode = GHSites.searchMode(id);
+  toast(`${name} on.${mode === "visible" ? " It opens in a normal tab when you search, because its terms bar automated reading." : mode ? "" : " It has no keyword search link, so Search opens its search page."}`);
+});
+$("xSites").addEventListener("change", (e) => {
+  if (!e.target.dataset.xsite) return;
+  xChosen = [...$("xSites").querySelectorAll("input[data-xsite]:checked")].map((c) => c.dataset.xsite);
+});
+const xNum = (id) => { const v = $(id).value; return v === "" || isNaN(+v) ? null : +v; };
+function readXFilters() {
+  return { minPrice: xNum("xPmin"), maxPrice: xNum("xPmax"), endsWithinH: xNum("xEnds"), maxMiles: xNum("xMiles"),
+    sites: $("xSite").value ? [$("xSite").value] : null, strict: $("xStrict").checked, hidePickupOnly: $("xPickup").checked,
+    hideUnknownMiles: $("xNoMiles").checked,
+    sort: $("xSort").value };
+}
+function loadXFilters(f, siteIds) {
+  const set = (id, v) => ($(id).value = v ?? "");
+  set("xPmin", f.minPrice); set("xPmax", f.maxPrice); set("xEnds", f.endsWithinH); set("xMiles", f.maxMiles);
+  $("xStrict").checked = f.strict !== false; $("xPickup").checked = !!f.hidePickupOnly; $("xNoMiles").checked = !!f.hideUnknownMiles;
+  if (f.sort) $("xSort").value = f.sort;
+  xChosen = siteIds && siteIds.length ? [...siteIds] : null;
+  renderXSites();
+}
+function xRowHtml(r) {
+  const s = settings, site = GHSites.byId(r.site);
+  const cost = r.price != null && s ? trueCost(r.price, s, r.miles ?? null).total : null;
+  const hidden = !!(xHidden[r.id] || r.hidden);
+  const bid = GHSites.bidKinds(GHSites.forUrl(r.url)).length ? `<button class="small" data-x="bid">Bid</button>` : "";
+  return `<tr data-id="${esc(r.id)}" class="${hidden ? "is-hidden" : ""}">
+    <td>${esc(site?.name || r.site)}</td>
+    <td class="title"><a href="${/^https?:\/\//i.test(r.url || "") ? esc(r.url) : "#"}" target="_blank" rel="noopener">${esc(r.title || r.url)}</a></td>
+    <td class="num">${money(r.price)}</td>
+    <td class="num"><b>${money(cost)}</b></td>
+    <td class="num">${esc(r.endsAt ? timeLeft(r.endsAt) : "—")}</td>
+    <td>${esc(r.location || "—")}${r.pickupOnly ? ' <span class="hint">pickup only</span>' : ""}</td>
+    <td class="num ${r.miles != null && s && r.miles > s.maxMiles ? "far" : ""}">${r.miles ?? "—"}</td>
+    <td class="acts">${bid}<button class="secondary small" data-x="watch">${r.watched ? "Unwatch" : "Watch"}</button>
+      <button class="secondary small" data-x="hide">${hidden ? "Unhide" : "Hide"}</button></td></tr>`;
+}
+function renderX() {
+  renderXSites();
+  const all = xState?.results || [];
+  const f = readXFilters();
+  const rows = GHXSearch.sort(GHXSearch.filter(all, { ...f, showHidden: $("xShowHidden").checked }, xHidden, xState?.q), f.sort);
+  $("xRows").innerHTML = rows.length ? rows.slice(0, 500).map(xRowHtml).join("")
+    : `<tr><td colspan="8" class="empty">${!xState ? "Search once and every site you use answers here." : xState.done ? (all.length ? "Nothing matches these filters." : "No results.") : "Searching…"}</td></tr>`;
+  const hiddenN = all.length - GHXSearch.filter(all, { showHidden: false }, xHidden).length;
+  const unknownN = f.maxMiles != null && !f.hideUnknownMiles ? rows.filter((r) => r.miles == null).length : 0;
+  $("xCount").textContent = xState ? `${rows.length} of ${all.length} results for "${xState.q}"${hiddenN ? ` · ${hiddenN} hidden` : ""}` +
+    `${unknownN ? ` · ${unknownN} with unknown distance shown (tick Hide unknown distance to drop them)` : ""}` +
+    `${xState.done ? "" : " · still searching (miles fill in when it finishes)"}` : "";
+  const hid = Object.entries(xHidden).sort((a, b) => b[1].at - a[1].at);
+  $("xHiddenN").textContent = hid.length;
+  $("xHiddenList").innerHTML = hid.length ? hid.slice(0, 200).map(([id, h]) => `
+    <div class="card" data-id="${esc(id)}"><a href="${/^https?:\/\//i.test(h.url || "") ? esc(h.url) : "#"}" target="_blank" rel="noopener">${esc(h.title || h.url)}</a>
+      <div class="row"><span class="meta">${esc(GHSites.byId(h.site)?.name || h.site)} · hidden ${new Date(h.at).toLocaleDateString()}</span>
+      <button class="secondary small" data-x="unhide">Unhide</button></div></div>`).join("") : `<div class="empty">Nothing hidden.</div>`;
+}
+async function runXSearch() {
+  const q = $("xQ").value.trim();
+  if (!q) return toast("Type something to search for.", true);
+  const res = await send({ type: "crossSearch", q, siteIds: xChosen });
+  if (res?.error) toast(res.error, true);
+}
+$("xForm").onsubmit = (e) => { e.preventDefault(); runXSearch(); };
+$("xTabs").onclick = async () => {
+  const q = $("xQ").value.trim();
+  if (!q) return toast("Type something to search for.", true);
+  const r = await send({ type: "openSearchTabs", q, siteIds: xChosen });
+  toast(`Opened ${r?.opened || 0} tab${r?.opened === 1 ? "" : "s"}.`);
+};
+$("xSave").onclick = async () => {
+  const q = $("xQ").value.trim();
+  if (!q) return toast("Type something to search for first.", true);
+  const { sort, ...filters } = readXFilters();
+  await send({ type: "saveSearch", search: { kind: "cross", name: q, q, siteIds: xChosen, filters: { ...filters, sort } } });
+  toast(`Saved "${q}". You'll get a notification when new lots show up.`);
+};
+$("xFilters").addEventListener("input", debounce(renderX, 150));
+$("xFilters").addEventListener("change", renderX);
+$("xRows").addEventListener("click", async (e) => {
+  const act = e.target.dataset.x, tr = e.target.closest("tr");
+  if (!act || !tr) return;
+  const r = (xState?.results || []).find((x) => x.id === tr.dataset.id);
+  if (!r) return;
+  if (act === "hide") {
+    if (xHidden[r.id]) await send({ type: "unhideItem", id: r.id });
+    else if (r.hidden) {   // hidden from the Auctions tab
+      await GHStore.update(r.id, (x) => (x ? { ...x, hidden: false } : undefined));
+      r.hidden = false; renderX();
+    } else { await send({ type: "hideItem", item: r }); toast("Hidden from your searches."); }
+  } else if (act === "watch") {
+    const res = await send({ type: "toggleWatch", item: r });
+    r.watched = !!res?.watching; renderX();
+  } else if (act === "bid") {
+    $("bUrl").value = r.url; resetBidBtn();
+    // Pick a "when" the site's terms allow (BidSpotter, Public Surplus: now only).
+    const kinds = GHSites.bidKinds(GHSites.forUrl(r.url));
+    if (!kinds.includes($("bHow").value)) { $("bHow").value = kinds.includes("snipe") ? "snipe" : kinds[0] || "now"; bidHow(); }
+    location.hash = "#bids"; $("bAmt").focus();
+    const why = bidBlock(r.url, $("bHow").value);
+    if (why) toast(why, true);
+  }
+});
+$("xHiddenList").addEventListener("click", (e) => {
+  if (e.target.dataset.x === "unhide") send({ type: "unhideItem", id: e.target.closest(".card").dataset.id });
+});
+async function initX() {
+  xHidden = (await chrome.storage.local.get("searchHidden")).searchHidden || {};
+  xState = (await chrome.storage.session.get("xsearch")).xsearch || null;
+  if (xState?.q) $("xQ").value = xState.q;
+  renderX();
+}
+
+// ---------- getting-started tips ----------
+async function renderWelcome() {
+  const { tipsDismissed } = await chrome.storage.local.get("tipsDismissed");
+  $("welcome").hidden = !!tipsDismissed;
+}
+$("welcomeClose").onclick = () => chrome.storage.local.set({ tipsDismissed: true });
+$("showTips").onclick = async () => { await chrome.storage.local.remove("tipsDismissed"); location.hash = "#auctions"; scrollTo(0, 0); };
+
+// ---------- pickups (M10.5) ----------
+const shipBtn = (siteId) => {
+  const link = settings && GH.shipQuoteLink(settings, siteId);
+  return link ? `<a class="shipq" href="${esc(link)}" target="_blank" rel="noopener sponsored">Get a shipping quote (uShip)</a> <span class="meta">Affiliate link</span>` : "";
+};
+const dateIn = (ms) => (ms == null ? "" : ymd(ms));
+async function renderPickups() {
+  settings = settings || await getSettings();
+  const trips = (await send({ type: "pickupPlan" }).catch(() => null)) || [];
+  const n = trips.reduce((a, t) => a + t.items.length, 0);
+  $("pickupCount").textContent = n ? `${n} win${n === 1 ? "" : "s"} to collect in ${trips.length} trip${trips.length === 1 ? "" : "s"}` : "";
+  $("pickupList").innerHTML = n ? trips.map((t, i) => `
+    <div class="card trip">
+      <b>Trip ${i + 1}${t.where ? ": " + esc(t.where) : ""}</b>
+      <div class="meta">${t.items.length} pickup${t.items.length === 1 ? "" : "s"}${t.milesFromHome != null ? ` · about ${esc(t.milesFromHome)} mi from home` : ""}${t.deadline ? ` · first deadline <b>${esc(new Date(t.deadline).toLocaleDateString())}</b>${t.deadline < Date.now() ? ' <span class="far">passed</span>' : ""}` : " · no deadline set"}</div>
+      <ul class="pickups">${t.items.map((r) => `<li data-id="${esc(r.id)}">
+        <a href="${/^https?:\/\//i.test(r.url || "") ? esc(r.url) : "#"}" target="_blank" rel="noopener">${esc(r.title || r.url)}</a>
+        <span class="meta">${esc(siteName(r.site))}${r.finalPrice != null ? " · won for " + money(r.finalPrice) : ""}${r.location ? " · " + esc(r.location) : ""}</span>
+        <label class="meta">Pick up by <input type="date" class="pickBy" value="${esc(dateIn(r.pickupBy))}"></label>
+        <span class="meta">${r.pickupBySource === "page" ? "read from the listing" : r.pickupBySource === "you" ? "set by you" : "not set"}</span>
+        <button class="secondary small pickedUp">Picked up</button> ${shipBtn(r.site)}</li>`).join("")}</ul>
+    </div>`).join("") : `<div class="empty">No wins waiting for pickup. When an auction you bid on is marked Won, it shows here.</div>`;
+}
+$("pickupList").addEventListener("change", async (e) => {
+  if (!e.target.classList.contains("pickBy")) return;
+  const id = e.target.closest("li").dataset.id, v = e.target.value;
+  // Local noon on the day you pick, so time zones can't move it a day.
+  const ms = v ? new Date(v + "T12:00:00").getTime() : null;
+  await send({ type: "setPickup", id, pickupBy: ms });
+});
+$("pickupList").addEventListener("click", async (e) => {
+  if (!e.target.classList.contains("pickedUp")) return;
+  await send({ type: "setPickup", id: e.target.closest("li").dataset.id, pickedUp: true });
+  toast("Marked picked up.");
+});
+$("pickupIcs").onclick = async () => {
+  const r = await send({ type: "pickupIcs" });
+  if (!r?.count) return toast("No pickup deadlines to export yet. Set a date on a win first.", true);
+  download(`gavelhawk-pickups-${today()}.ics`, r.text, "text/calendar");
+  toast(`Exported ${r.count} pickup deadline${r.count === 1 ? "" : "s"}.`);
+};
+
+// ---------- past closes (M10.4) ----------
+const compLine = (r) => r.n ? `Similar past closes: median <b>${money(r.median)}</b> from ${r.n} lot${r.n === 1 ? "" : "s"} (${money(r.low)} to ${money(r.high)})` : "No similar closes saved yet.";
+async function renderComps() {
+  const all = (await send({ type: "compsAll" }).catch(() => null)) || [];
+  $("compCount").textContent = all.length ? `(${all.length})` : "";
+  $("compRows").innerHTML = all.length ? all.slice(0, 300).map((c) => `<tr data-id="${esc(c.id)}">
+    <td class="title"><a href="${/^https?:\/\//i.test(c.url || "") ? esc(c.url) : "#"}" target="_blank" rel="noopener">${esc(c.title)}</a></td>
+    <td>${esc(siteName(c.site))}</td><td class="num">${money(c.price)}</td>
+    <td class="num">${c.endedAt ? esc(new Date(c.endedAt).toLocaleDateString()) : "—"}</td>
+    <td><button class="danger small rmComp">Remove</button></td></tr>`).join("")
+    : `<tr><td colspan="5" class="empty">None yet. Watch lots you're curious about; when they close, their prices land here.</td></tr>`;
+}
+$("compForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await send({ type: "comps", title: $("compQ").value, limit: 12 });
+  $("compResult").innerHTML = `<p>${compLine(r)}</p>` + (r.n ? `<ul>${r.matches.map((m) => `<li><a href="${/^https?:\/\//i.test(m.url || "") ? esc(m.url) : "#"}" target="_blank" rel="noopener">${esc(m.title)}</a> · ${money(m.price)}${m.endedAt ? " · " + esc(new Date(m.endedAt).toLocaleDateString()) : ""}</li>`).join("")}</ul>` : "");
+};
+$("compRows").addEventListener("click", (e) => {
+  if (e.target.classList.contains("rmComp")) send({ type: "removeComp", id: e.target.closest("tr").dataset.id });
+});
+
+// ---------- live updates ----------
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area === "session") { if (ch.xsearch) { xState = ch.xsearch.newValue || null; renderX(); } return; }
+  if (ch.settings) { getSettings().then((v) => { settings = v; }); renderSiteList(); renderBidSiteList(); renderXSites(); }
+  if (ch.tipsDismissed) renderWelcome();
+  if (ch.searchHidden) { xHidden = ch.searchHidden.newValue || {}; renderX(); }
+  if (ch.storeRev || ch.settings) { reload(); renderBudget(); renderPickups(); }
+  if (ch.searches) renderSearches();
+  if (ch.bids) { renderBids(); renderBudget(); }
+  if (ch.comps) renderComps();
+  if (ch.lastBidResult) renderLastBid();
+  if (ch.views) { customViews = ch.views.newValue || {}; renderViews(); }
+});
+setInterval(render, 60000); // keep "time left" current
+(async () => {
+  customViews = (await chrome.storage.local.get("views")).views || {};
+  renderViews();
+  showTab(); loadSettings(); renderSearches(); renderBids(); renderLastBid(); renderSiteList(); renderBidSiteList();
+  initX(); renderWelcome(); renderComps(); renderPickups();
+  await loadAuctions();
+  renderBudget();
+})();
+
+</script>
+</body>
+</html>
