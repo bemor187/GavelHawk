@@ -89,16 +89,19 @@
     return out;
   }
 
-  const money = (n) =>
-    n == null || isNaN(n) ? "—" : "$" + n.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  // cur: the listing's currency code. US dollars show as "$"; anything else
+  // shows its code ("CAD 5,500"), so a Canadian lot never reads as US dollars.
+  const money = (n, cur) =>
+    n == null || isNaN(n) ? "—"
+      : (!cur || cur === "USD" ? "$" : cur + " ") + n.toLocaleString(undefined, { maximumFractionDigits: 0 });
 
   // One line for "what this bid really costs", e.g. under a bid box.
   // c is trueCost() output (+ premiumPct/salesTaxPct when known).
-  function costLine(c) {
+  function costLine(c, cur) {
     if (!c || !(c.price > 0)) return "";
-    const parts = [`premium ${money(c.premium)}`, `tax ${money(c.tax)}`];
+    const parts = [`premium ${money(c.premium, cur)}`, `tax ${money(c.tax, cur)}`];
     if (c.gas != null) parts.push(`gas ${money(c.gas)} (${Math.round(c.tripMiles)} mi)`);
-    return `A ${money(c.price)} bid really costs ${money(c.total)}: ${parts.join(", ")}.`;
+    return `A ${money(c.price, cur)} bid really costs ${money(c.total, cur)}: ${parts.join(", ")}.`;
   }
 
   function timeLeft(endsAt) {

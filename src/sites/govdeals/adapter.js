@@ -72,6 +72,7 @@
       url: location.href.split("#")[0],
       title: title.slice(0, 140),
       price: num(priceText),
+      currency: /\bCAD\b|CA\s?\$|C\$/.test(priceText || "") ? "CAD" : "USD",
       endsAt: parseWhen(endText),
       location: locText ? locText.split("\n")[0].slice(0, 80) : null,
       zip: zipIn(addrText) || zipIn(locText || ""),

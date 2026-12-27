@@ -333,11 +333,11 @@
     el.innerHTML = `
       <div class="gh-head"><b>GavelHawk</b><button class="gh-x" title="Collapse">–</button></div>
       <div class="gh-body">
-        <div class="gh-total">${money(c.total)} <span>true cost</span></div>
+        <div class="gh-total">${money(c.total, d.currency)} <span>true cost</span></div>
         <div class="gh-rows">
-          <div>Bid</div><div>${money(c.price)}</div>
-          <div>Premium ${sc.buyerPremiumPct}%</div><div>${money(c.premium)}</div>
-          <div>Tax ${s.salesTaxPct}%</div><div>${money(c.tax)}</div>
+          <div>Bid</div><div>${money(c.price, d.currency)}</div>
+          <div>Premium ${sc.buyerPremiumPct}%</div><div>${money(c.premium, d.currency)}</div>
+          <div>Tax ${s.salesTaxPct}%</div><div>${money(c.tax, d.currency)}</div>
           ${c.gas != null ? `<div>Gas (${Math.round(c.tripMiles)} mi)</div><div>${money(c.gas)}</div>` : ""}
           <div>Distance</div><div>${miles == null ? "—" : miles + " mi"}</div>
           <div>Time left</div><div>${timeLeft(d.endsAt)}</div>
@@ -365,7 +365,7 @@
     let budgetSeq = 0;
     const atBid = async () => {
       const v = parseFloat(el.querySelector(".gh-mybid").value);
-      el.querySelector(".gh-atbid").textContent = v > 0 ? GH.costLine(trueCost(v, sc, miles)) : "";
+      el.querySelector(".gh-atbid").textContent = v > 0 ? GH.costLine(trueCost(v, sc, miles), d.currency) : "";
       // Budget cap across all sites (M10.3).
       const seq = ++budgetSeq, box = el.querySelector(".gh-budget");
       const b = v > 0 ? await chrome.runtime.sendMessage({ type: "budget", url: d.url, amount: v }).catch(() => null) : null;
@@ -409,7 +409,7 @@
       const c = trueCost(it.price || 0, s, miles);
       let badge = it.card.querySelector(".gh-badge");
       if (!badge) { badge = document.createElement("div"); badge.className = "gh-badge"; it.card.prepend(badge); }
-      const html = `${it.price != null ? money(c.total) + " true" : ""}${miles != null ? ` · ${miles} mi` : ""}` +
+      const html = `${it.price != null ? money(c.total, it.currency) + " true" : ""}${miles != null ? ` · ${miles} mi` : ""}` +
         `${recs[it.url]?.watched ? " · ★" : ""}${recs[it.url]?.notes ? ` · 📝 ${recs[it.url].notes.slice(0, 40).replace(/</g, "&lt;")}` : ""}`;
       // Only touch the DOM when something changed, so our own edits don't
       // retrigger the page observer in a loop.
