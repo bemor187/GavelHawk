@@ -41,4 +41,12 @@ module.exports = ({ test, assert, loadScripts }) => {
     assert.equal(GH.placePath(GH.cleanSettings({}).homeZip), null);
     assert.equal(GH.cleanSettings({ homeZip: "34951" }).homeZip, "34951");
   });
+
+  test("money: US dollars as $, other currencies by code (a CAD lot never reads as USD)", () => {
+    assert.equal(GH.money(5500), "$5,500");
+    assert.equal(GH.money(5500, "USD"), "$5,500");
+    assert.equal(GH.money(5500, "CAD"), "CAD 5,500");
+    const line = GH.costLine(GH.trueCost(5000, { buyerPremiumPct: 10, salesTaxPct: 0 }), "CAD");
+    assert.equal(line, "A CAD 5,000 bid really costs CAD 5,500: premium CAD 500, tax CAD 0.");
+  });
 };
