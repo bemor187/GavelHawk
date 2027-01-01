@@ -444,3 +444,8 @@ Worker tab ids: `chrome.storage.session.workerTabs`.
 
 `chrome://extensions` → Developer mode → **Load unpacked** → repo root. After any change: reload the
 extension card, then refresh GovDeals tabs. Service worker logs: the "service worker" link on the card.
+
+## 2027-01-01 · freebuff · issue-20
+- Did: added synthetic saved pages and parser tests for eBay, Proxibid and AllSurplus (listing page plus a missing-fields page each) in `tests/fixtures/{ebay,proxibid,allsurplus}/` and `tests/unit/15-generic-sites.js`. Checks: `node tests/run.js` 121 passed / 0 failed; `bash tests/check.sh` -> ALL CHECKS PASSED.
+- Next: none.
+- Gotchas: fixtures are synthetic (built from the adapter and generic.js reads), not live saved pages.

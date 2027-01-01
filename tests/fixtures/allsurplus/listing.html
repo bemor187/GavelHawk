@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- SYNTHETIC fixture. Built 2027-01-01 from the AllSurplus adapter selectors
+     (h1.product-title, #currentBid, .product-details app-ux-timer,
+     #lnkAssetDetailLocation, #seller_information maps link, #lblBuyerPremium),
+     which are copied from the GovDeals adapter. Not a saved live page. All
+     names, places and ids are made up. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Pallet of Assorted Tools | AllSurplus</title>
+</head>
+<body>
+  <app-root>
+    <main class="container">
+      <div class="product-details">
+        <h1 class="product-title">Pallet of Assorted Tools</h1>
+        <div class="row">
+          <span class="label">Current Bid</span>
+          <span id="currentBid">US $125.00</span>
+        </div>
+        <div class="row">
+          <span class="label">Auction Close</span>
+          <app-ux-timer data-end="2026-12-20T18:00:00Z">Dec 20, 2026 1:00 PM ET</app-ux-timer>
+        </div>
+        <div class="row">
+          <span class="label">Location</span>
+          <a id="lnkAssetDetailLocation" href="#">Atlanta, Georgia, USA</a>
+        </div>
+        <div class="row">
+          <span class="label">Buyer's Premium</span>
+          <span id="lblBuyerPremium" data-value="10">10%</span>
+        </div>
+        <p class="shipping">Pickup only. Shipping is not available for this item.</p>
+      </div>
+      <section id="seller_information">
+        <h3>Seller Information</h3>
+        <p>City of Example</p>
+        <a href="https://maps.google.com/?q=100+Example+St,+Atlanta,+GA+30301">100 Example St, Atlanta, GA 30301</a>
+      </section>
+    </main>
+  </app-root>
+</body>
+</html>
