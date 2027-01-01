@@ -3,7 +3,7 @@ opens the dashboard and popup, and fails on any console error or uncaught
 exception. Also checks that settings saved by an older version (with keys
 that were removed later) still load and are cleaned on save.
 
-Run:  python tests/load.py            (needs: pip install playwright; playwright install chromium)
+Run:  python3 tests/load.py            (needs: pip install playwright; playwright install chromium)
 Exit code 0 = clean.
 """
 import pathlib, sys, tempfile, time

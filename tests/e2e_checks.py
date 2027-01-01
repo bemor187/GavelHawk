@@ -5,7 +5,7 @@
 2. Saved search: the first check only records what's there; a second check
    with one new card alerts once, for that card only.
 
-Run:  python tests/e2e_checks.py      (~30 s, one browser)
+Run:  python3 tests/e2e_checks.py      (~30 s, one browser)
 """
 import json, sys, tempfile, time
 from playwright.sync_api import sync_playwright

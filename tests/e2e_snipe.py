@@ -5,7 +5,7 @@ HTTPS server with browser-wide host mapping (tests/harness.py), so no
 request reaches the live site, including tabs the extension opens itself. Each case
 schedules a bid closing ~90 s out and checks when it fired.
 
-Run:  python tests/e2e_snipe.py [case ...]      (about 90 s per case)
+Run:  python3 tests/e2e_snipe.py [case ...]      (about 90 s per case)
 Cases: popup_fallback settime_dry console5 console2 skew popup2 restart offline_real
 """
 import sys, tempfile, time, json
