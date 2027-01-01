@@ -13,6 +13,13 @@ Claims end when the PR merges or closes, on a `RELEASE` comment, or after 24 hou
 
 Shared logs in this repo, never claimed (add only your own entry): `HANDOFF.md`, `promotion.md`.
 
+## Checks
+
+Run the standing checks from the repo root:
+
+- `bash tests/check.sh` on Linux, macOS or Git Bash.
+- `node tests/check.mjs` on Windows without bash (Node 18+, no packages). It runs the same four steps as the shell script and prints the same pass/fail result. Add `--e2e` for the offline end-to-end checks.
+
 ## Freebuff
 
 Freebuff works the issues labeled `lane:freebuff`. Its instructions and the paste-once prompt are in [FREEBUFF.md](FREEBUFF.md).
