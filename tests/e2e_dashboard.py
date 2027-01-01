@@ -5,7 +5,7 @@ in IndexedDB, opens the dashboard and checks: rendering cap, search speed
 (< 200 ms), filter results against GHQuery run in the page, saved views,
 stats strip, hide/unhide, CSV export download. No network at all.
 
-Run:  python tests/e2e_dashboard.py      (~40 s, one browser)
+Run:  python3 tests/e2e_dashboard.py      (~40 s, one browser)
 """
 import json, sys, tempfile, time
 from playwright.sync_api import sync_playwright
