@@ -23,6 +23,37 @@ module.exports = ({ test, assert, loadScripts }) => {
     assert.deepEqual({ ...GH.cleanSettings(undefined) }, { ...GH.DEFAULT_SETTINGS });
   });
 
+  test("cleanSettings falls back to defaults for bad numeric values", () => {
+    const s = GH.cleanSettings({ buyerPremiumPct: "abc", salesTaxPct: -50, maxMiles: "far", pollMinutes: "soon" });
+    assert.equal(s.buyerPremiumPct, GH.DEFAULT_SETTINGS.buyerPremiumPct);
+    assert.equal(s.salesTaxPct, GH.DEFAULT_SETTINGS.salesTaxPct);
+    assert.equal(s.maxMiles, GH.DEFAULT_SETTINGS.maxMiles);
+    assert.equal(s.pollMinutes, GH.DEFAULT_SETTINGS.pollMinutes);
+    const c = GH.trueCost(100, s);
+    assert.equal(c.premium, 10);
+    assert.equal(c.tax, 0);
+    assert.equal(c.total, 110);
+  });
+
+  test("cleanSettings rejects negatives, blanks and non-finite numbers", () => {
+    const s = GH.cleanSettings({ maxMiles: -1, gasPrice: -3, gasMpg: "", budgetCap: "   ", pickupGroupMiles: Infinity, salesTaxPct: NaN });
+    for (const k of ["maxMiles", "gasPrice", "gasMpg", "budgetCap", "pickupGroupMiles", "salesTaxPct"]) {
+      assert.equal(s[k], GH.DEFAULT_SETTINGS[k]);
+    }
+  });
+
+  test("cleanSettings keeps numeric strings as numbers", () => {
+    const s = GH.cleanSettings({ maxMiles: "50", buyerPremiumPct: "6.5", salesTaxPct: "8.25", pollMinutes: " 15 ", gasPrice: "3.50", gasMpg: "22", budgetCap: "500", pickupGroupMiles: "30" });
+    assert.equal(s.maxMiles, 50);
+    assert.equal(s.buyerPremiumPct, 6.5);
+    assert.equal(s.salesTaxPct, 8.25);
+    assert.equal(s.pollMinutes, 15);
+    assert.equal(s.gasPrice, 3.5);
+    assert.equal(s.gasMpg, 22);
+    assert.equal(s.budgetCap, 500);
+    assert.equal(s.pickupGroupMiles, 30);
+  });
+
   test("listingKey reads /asset/<account>/<asset>", () => {
     assert.equal(GH.listingKey("https://www.govdeals.com/en/asset/4321/1001?x=1"), "4321-1001");
     assert.equal(GH.listingKey("https://example.com/item?id=9"), "https://example.com/item");

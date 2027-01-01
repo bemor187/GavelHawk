@@ -38,12 +38,20 @@
     bidSites: []
   };
 
+  // Numeric settings: finite and non-negative, or the default.
+  const NUMERIC_SETTINGS = ["maxMiles", "buyerPremiumPct", "salesTaxPct", "pollMinutes", "gasPrice", "gasMpg", "budgetCap", "pickupGroupMiles"];
+
   // Defaults filled in, and only known keys kept: settings saved by an older
   // version may carry keys that were removed later (e.g. the per-mile cost
   // settings dropped in M1.2). Those are ignored and vanish on the next save.
   function cleanSettings(saved) {
     const s = { ...DEFAULT_SETTINGS };
     for (const k of Object.keys(DEFAULT_SETTINGS)) if (saved && saved[k] !== undefined) s[k] = saved[k];
+    for (const k of NUMERIC_SETTINGS) {
+      const v = s[k];
+      const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+      s[k] = Number.isFinite(n) && n >= 0 ? n : DEFAULT_SETTINGS[k];
+    }
     s.enabledSites = Array.isArray(s.enabledSites) ? [...new Set(s.enabledSites.map(String))] : [...DEFAULT_SETTINGS.enabledSites];
     s.bidSites = Array.isArray(s.bidSites) ? [...new Set(s.bidSites.map(String))] : [];
     s.ushipLink = ushipOk(s.ushipLink) ? String(s.ushipLink).trim() : "";
