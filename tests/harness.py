@@ -24,7 +24,8 @@ _PAGE_FETCH = """<script>
 </script>"""
 
 
-FAKE_HOSTS = ["www.govdeals.com", "govdeals.com", "maestro.lqdt1.com", "api.zippopotam.us"]
+FAKE_HOSTS = ["www.govdeals.com", "govdeals.com", "www.gsaauctions.gov", "gsaauctions.gov",
+              "maestro.lqdt1.com", "api.zippopotam.us"]
 
 
 def launch(p, tmp, headless=True, site=None):
@@ -134,6 +135,8 @@ class FakeSite:
                 return 404, "application/json", "{}"
             return 200, "application/json", json.dumps(
                 {"assetAuctionEndDateUTC": _iso(lot["ends_at_ms"]), "autoExtensionCount": 0})
+        if host.endswith("gsaauctions.gov") and path in self.pages:
+            return 200, "text/html", self.pages[path]
         if host.endswith("govdeals.com") and path in self.pages:
             return 200, "text/html", self.pages[path]
         if host.endswith("govdeals.com") and "/asset/" in path:
