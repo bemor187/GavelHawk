@@ -112,7 +112,7 @@ src/
     govdeals/            GovDeals: the only code that knows its page layout
     allsurplus/ ebay/ hibid/ ...  one small adapter each (URL rules + optional selectors)
 tools/gen-manifest.js  builds the per-site manifest entries from src/sites/*/site.json
-tests/                 bash tests/check.sh runs every check
+tests/                 bash tests/check.sh (or node tests/check.mjs on Windows) runs every check
   popup/               toolbar popup: quick bid scheduling
   dashboard/           full dashboard + settings
 ```
